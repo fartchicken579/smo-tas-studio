@@ -1,0 +1,195 @@
+# TAS Studio for Super Mario Odyssey
+
+Make a TAS frame by frame, inside the real game. Press `.` to play one frame, `,` to take one back, and set each frame's input with your controller or your mouse.
+
+It is a mod for Super Mario Odyssey **1.0.0** on the **Eden** emulator (PC). It is built on [LunaKit](https://github.com/Amethyst-szs/smo-lunakit).
+
+![The path behind Mario, the path ahead of him, the controller and the timeline](pictures/look_ahead.png)
+
+- [What you need](#what-you-need)
+- [Install](#install)
+- [Your first TAS](#your-first-tas)
+- [All keys](#all-keys)
+- [Your files, and opening scripts](#your-files-and-opening-scripts)
+- [What else is in it](#what-else-is-in-it)
+- [If something goes wrong](#if-something-goes-wrong)
+- [Known limits](#known-limits)
+- [Uninstall](#uninstall)
+
+## What you need
+
+| | |
+|---|---|
+| Computer | Windows 10 or 11 with at least **16 GB of RAM** (8 GB is not enough) |
+| Emulator | **Eden**, already set up so that Super Mario Odyssey runs. Tested with v0.2.1 |
+| Game | Super Mario Odyssey **version 1.0.0**, your own copy. If you installed an update, turn it off: right click the game in Eden, Properties, Add-Ons |
+| Input | Keyboard and mouse. A controller helps, but is not needed |
+
+It does not work on a real Switch, and other emulators are not tested. The game, keys and firmware are not included, and please don't ask for them.
+
+## Install
+
+1. **[Download the zip](https://github.com/fartchicken579/smo-tas-studio/archive/refs/heads/main.zip)** and unzip it (right click, *Extract All*). Don't start anything from inside the zip.
+2. **Close Eden.**
+3. Double click **`Install.bat`**. If Windows warns you about it, click *More info*, then *Run anyway*.
+4. Choose your **`eden.exe`** in the window that opens.
+5. Pick a version. Just press Enter if you are not sure, it suggests one for your PC.
+
+| | Normal | Light |
+|---|---|---|
+| Going back with `,` | about 350 frames | about 20 frames |
+| Savestates | up to 24 | up to 24 |
+| Memory Eden uses | about 11 GB | about 9 GB |
+
+To change the version later, run `Install.bat` again.
+
+**Check that it worked:** start the game and load your save. For the first few seconds in the kingdom, the top left says *"Tab opens the TAS menu"*.
+
+<details>
+<summary><b>What the installer changes</b></summary>
+
+- It adds the mod folder `TAS Studio` to Eden's mods for this game, and the folders `TASStudio` and `smo` to Eden's SD card folder.
+- Only for Super Mario Odyssey: it sets Eden's memory layout to 8 GB (Normal) or 6 GB (Light).
+- It turns on Eden's emulated keyboard and mouse.
+- It clears three Eden hotkeys that clash with undo, copy and paste: `Ctrl Z` (turbo), `Ctrl C` (connect to room), `Ctrl V` (performance overlay).
+- If LunaKit or another mod uses the same slot (`subsdk4`), it is moved to the folder `TAS Studio - other mods`. Nothing is deleted.
+
+A copy of your old settings is kept next to them, as `qt-config.ini.before-tas-studio`. `Uninstall.bat` puts everything back.
+</details>
+
+<details>
+<summary><b>Installing by hand</b></summary>
+
+1. In Eden, right click the game and choose *Open Mod Data Location*. Make a folder `TAS Studio` there and copy `install/mod/exefs` into it.
+2. Turn off LunaKit and any other mod that has a file named `subsdk4`.
+3. Copy everything in `install/sdmc` into Eden's `sdmc` folder.
+4. In the game's Properties, set the memory layout to **8 GB** (or 6 GB for the light version).
+5. In Eden's controller settings, under *Advanced*, turn on the emulated keyboard and mouse.
+6. In Eden's hotkey settings, clear `Ctrl Z`, `Ctrl C` and `Ctrl V`.
+</details>
+
+## Your first TAS
+
+1. Walk Mario to where the TAS should start.
+2. Press **Tab** and click **New section from here**. The kingdom loads again and the game stops.
+3. Set the next frame. Either hold it on your controller, or use the controller picture at the bottom left: click buttons, drag the sticks.
+4. Press **`.`** to play that frame. Mario moves by exactly one frame.
+5. Not good? Press **`,`** to take it back, and try something else.
+6. Press **M** on a frame you want to come back to. That is a savestate. **`[`** and **`]`** jump between them.
+7. Press **P** to watch the rest of what you have, and **P** again to stop.
+
+It saves by itself two seconds after you stop.
+
+## All keys
+
+| Key | What it does |
+|---|---|
+| `.` | one frame forward (hold it to keep going) |
+| `,` | one frame back |
+| `/` | load the section again and replay up to this frame |
+| `P` | play, or stop |
+| `R` | record live from the controller, or stop |
+| `T` | look ahead: draws where the next frames lead |
+| `M` | savestate on this frame, or remove it |
+| `[` `]` | to the savestate before, or after |
+| `F` | free camera while paused |
+| `Tab` | menu |
+| `Ctrl Z`, `Ctrl Y` | undo, redo |
+| `Ctrl C`, `Ctrl V` | copy the selected frames, paste them here (`Ctrl Shift V` pushes the rest back) |
+| `Insert`, `Delete` | put an empty frame in, take frames out |
+
+**Controller picture**
+
+| Do this | To get this |
+|---|---|
+| Click a button or a shake arrow | on or off for the next frame |
+| Drag a stick | aim it. With Shift: full tilt, in steps of 15 degrees |
+| Right click a stick | back to the middle |
+| Wheel on a stick | turn it by 1 degree, with Shift by 0.1 |
+| Click the angle or magnitude under a stick | type it exactly. Enter sets it, Tab goes to the other number, Esc cancels. 0 is right, 90 is up |
+
+**Timeline**
+
+| Do this | To get this |
+|---|---|
+| Click a cell | that button on or off in that frame |
+| Click a frame number | go there |
+| Right click a frame number | on the current frame, place a savestate. On a savestate, remove it |
+| Shift and drag over the numbers | select frames. A typed stick then goes into all of them |
+| Look at the green line | that is how far `,` can still go back. The number of frames is at its left |
+| Look at the orange triangles | those are savestates. Gray ones need a replay first |
+
+**Free camera:** hold the right mouse button to look, `W A S D` to move, `E` and `Q` for up and down, Shift for faster, the wheel changes the speed.
+
+## Your files, and opening scripts
+
+Everything is in Eden's SD card folder, `sdmc/smo/tas`. (In Eden: *File, Open Eden Folders*.)
+
+| Folder | What is in it |
+|---|---|
+| `studio` | Your TASes. `.tsv` is the script, that is **the file to share**. `.tas` is TAS Studio's own file with your savestates |
+| `scripts` | Put `.stas` scripts here to open them with **Tab, Open** |
+
+The `.tsv` files are normal [TSV-TAS-2](https://github.com/Xiivler/TSV-TAS-2) scripts. Its converter turns them into `.stas`, which LunaKit plays: `python tsv-tas.py -s your_tas.tsv`. To open somebody's `.tsv` here, convert it to `.stas` first and put it into `scripts`.
+
+## What else is in it
+
+**Moves** (Tab, Moves): 21 ready-made moves with good timings, such as spin pound roll, throw to quickturn roll, roll boosts and cutscene skip. *Roll cancel, 90 by itself* measures Mario's velocity and holds the stick 90 degrees beside it.
+
+![The list of moves](pictures/moves.png)
+
+**Free camera** (`F`): look at a paused frame from anywhere, with the path Mario takes. The game still uses its own camera, so the TAS stays the same. Things the game has hidden can be missing in the picture.
+
+![A paused jump seen with the free camera](pictures/free_camera.png)
+
+- **Look ahead** (`T`): runs the real game ahead, draws the path and goes back. It is not an estimate.
+- **Best try**: tries many stick angles, timings or button lengths in the real game and keeps the best one. You choose what counts: farthest, fastest, highest, lowest, closest to a point, lands first, or gets there first.
+- **Quickturn roll**: works out speed and direction after a quickturn roll.
+- **Versions**: keep a version, change something, and see how many frames you are ahead or behind, with a ghost ring to race against.
+- **View**: collision triangles, distance to the nearest wall, Mario's body and foot triangle, speed and facing arrows, slow motion.
+
+## If something goes wrong
+
+**Nothing happens when I press Tab.** Click into the game picture once. Then check in the game's Properties, Add-Ons, that `TAS Studio` is ticked and LunaKit is not. If it still does nothing, close Eden and run `Install.bat` again.
+
+**`,` says "This is as far back as it goes" right away.** Eden gives the game too little memory. Run `Install.bat` again, or set the memory layout to 8 GB (Normal) or 6 GB (Light) in the game's Properties.
+
+**The game runs far too fast.** Press `Ctrl U` in Eden. That turns its speed limit on.
+
+**Keys do something else in the game too.** Your Eden controller is probably set to the keyboard. Use a real controller, or click the inputs with the mouse and clear those keys in Eden's controller settings.
+
+**Eden crashed.** Start it again and open your TAS with Tab, Open. It is saved after two seconds without a change, and right before every frame with `+` or `-`.
+
+**My PC is slow after closing Eden.** Eden sometimes stays in memory. End `eden.exe` in the Task Manager.
+
+**The game picture is black.** Your screen was asleep. Move the mouse.
+
+Still stuck? Open an [issue](https://github.com/fartchicken579/smo-tas-studio/issues) with your Eden version, your RAM and what you did before it happened.
+
+## Known limits
+
+- Two player scripts open, but player 2 is left out.
+- Going back never stops inside a cutscene or a door.
+- `+` one frame before a cutscene can crash the emulator now and then.
+- A very long *Best try* can get stuck. Close Eden and start again, your work is saved.
+- Particles are off while you TAS, because the game can't go back with them. Tab, View turns them on for watching.
+- Going back while Mario has captured something is not tested yet.
+- It was made and tested on one PC, so please report what happens on yours.
+
+## Uninstall
+
+Close Eden, start `Uninstall.bat` and choose the same `eden.exe`. Your settings and other mods come back, and your TASes stay.
+
+## Source code and credits
+
+The source is in [`source`](source), and [`BUILDING.md`](source/BUILDING.md) says how to build it. The new parts are in `source/src/studio` and `source/include/studio`.
+
+- [LunaKit](https://github.com/Amethyst-szs/smo-lunakit) by Amethyst-szs, CraftyBoss and contributors
+- [The LunaKit version with TAS tools](https://github.com/StarlessCatDev/smo-lunakit) by MrKatzen and contributors, which this is built on
+- [LibHakkun](https://codeberg.org/fruityloops1/LibHakkun) by fruityloops1, [OdysseyHeaders](https://github.com/MonsterDruide1/OdysseyHeaders) by MonsterDruide1 and contributors, [Dear ImGui](https://github.com/ocornut/imgui) by ocornut
+- [TSV-TAS-2](https://github.com/Xiivler/TSV-TAS-2) for the script format
+- StarlessCat, whose Reverse ICC script some of the ready-made timings come from
+
+TAS Studio was written with the help of AI (Claude).
+
+Licence: [GPL 2](LICENSE), the same as LunaKit. The licences of the other parts are in [`licenses`](licenses). This is a fan project and has nothing to do with Nintendo.

@@ -1,0 +1,87 @@
+@smo:100
+$SkyInitHook = _ZN2al3Sky14initFromPresetERKNS_13ActorInitInfoE + 0x50
+$ViewportApplyHook = _ZNK2al12ViewRenderer8drawViewERKNS_8ViewInfoEPNS_14DrawSystemInfoERKNS_10ProjectionERKN4sead6CameraEPKN3agl12RenderBufferERKNS9_8ViewportEbbb + 0x199C
+$StagePauseHook1 = _ZN16HakoniwaSequence12exeLoadStageEv + 0x1f4
+$StagePauseHook2 = _ZN16HakoniwaSequence7exeMissEv + 0x13c
+$MoonRefreshText = 0x01832301
+$isPatternReverseHook = 0x0b07a8
+$getMofumofuTargetHook = 0x0b07f8
+$loadCurrentFileHook = _ZN21StageSceneStateOption20exeLoadDataSelectingEv + 0x13c
+$initMarioModelCommon = 0x00444028
+$registerDrawListHook = _ZN2al22ExecuteTableHolderDraw4initEPKcRKNS_21ExecuteSystemInitInfoEPKNS_12ExecuteOrderEi + 0x29c
+$registerUpdateListHook = _ZN2al24ExecuteTableHolderUpdate4initEPKcRKNS_21ExecuteSystemInitInfoEPKNS_12ExecuteOrderEi + 0x22c
+$actorExecuteInfoUpdaters1 = _ZN2al20ExecuteRequestKeeper32executeRequestActorMovementAllOnEv + 0x44
+$actorExecuteInfoUpdaters2 = _ZN2al20ExecuteRequestKeeper33executeRequestActorMovementAllOffEv + 0x44
+$actorExecuteInfoDrawers1 = _ZN2al20ExecuteRequestKeeper28executeRequestActorDrawAllOnEv + 0x44
+$actorExecuteInfoDrawers2 = _ZN2al20ExecuteRequestKeeper29executeRequestActorDrawAllOffEv + 0x44
+$actorExecuteInfoDrawers3 = _ZN21alActorSystemFunction18updateExecutorDrawEPN2al9LiveActorE + 0x44
+$kCollisionServerSize = _ZN2al14CollisionPartsC1EPvPKv + 0x34
+$kCollisionServerCtor = _ZN2al14CollisionPartsC1EPvPKv + 0x94
+$initActorImpl = _ZN2al9initActorEPNS_9LiveActorERKNS_13ActorInitInfoE + 0x6c
+$drawCollisionHook = _ZNK2al12ViewRenderer8drawViewERKNS_8ViewInfoEPNS_14DrawSystemInfoERKNS_10ProjectionERKN4sead6CameraEPKN3agl12RenderBufferERKNS9_8ViewportEbbb + 0x11a8
+
+@smo:101
+$SkyInitHook = _ZN2al3Sky14initFromPresetERKNS_13ActorInitInfoE + 0x50
+$ViewportApplyHook = _ZNK2al12ViewRenderer8drawViewERKNS_8ViewInfoEPNS_14DrawSystemInfoERKNS_10ProjectionERKN4sead6CameraEPKN3agl12RenderBufferERKNS9_8ViewportEbbb + 0x199C
+$StagePauseHook1 = _ZN16HakoniwaSequence12exeLoadStageEv + 0x1f4
+$StagePauseHook2 = _ZN16HakoniwaSequence7exeMissEv + 0x13c
+$MoonRefreshText = 0x01834066
+$isPatternReverseHook = 0x0b0840
+$getMofumofuTargetHook = 0x0b0890
+$loadCurrentFileHook = _ZN21StageSceneStateOption20exeLoadDataSelectingEv + 0x13c
+$initMarioModelCommon = 0x00444804
+$registerDrawListHook = _ZN2al22ExecuteTableHolderDraw4initEPKcRKNS_21ExecuteSystemInitInfoEPKNS_12ExecuteOrderEi + 0x29c
+$registerUpdateListHook = _ZN2al24ExecuteTableHolderUpdate4initEPKcRKNS_21ExecuteSystemInitInfoEPKNS_12ExecuteOrderEi + 0x22c
+$actorExecuteInfoUpdaters1 = _ZN2al20ExecuteRequestKeeper32executeRequestActorMovementAllOnEv + 0x44
+$actorExecuteInfoUpdaters2 = _ZN2al20ExecuteRequestKeeper33executeRequestActorMovementAllOffEv + 0x44
+$actorExecuteInfoDrawers1 = _ZN2al20ExecuteRequestKeeper28executeRequestActorDrawAllOnEv + 0x44
+$actorExecuteInfoDrawers2 = _ZN2al20ExecuteRequestKeeper29executeRequestActorDrawAllOffEv + 0x44
+$actorExecuteInfoDrawers3 = _ZN21alActorSystemFunction18updateExecutorDrawEPN2al9LiveActorE + 0x44
+$kCollisionServerSize = _ZN2al14CollisionPartsC1EPvPKv + 0x34
+$kCollisionServerCtor = _ZN2al14CollisionPartsC1EPvPKv + 0x94
+$initActorImpl = _ZN2al9initActorEPNS_9LiveActorERKNS_13ActorInitInfoE + 0x6c
+$drawCollisionHook = _ZNK2al12ViewRenderer8drawViewERKNS_8ViewInfoEPNS_14DrawSystemInfoERKNS_10ProjectionERKN4sead6CameraEPKN3agl12RenderBufferERKNS9_8ViewportEbbb + 0x11a8
+
+@smo:110
+$SkyInitHook = _ZN2al3Sky14initFromPresetERKNS_13ActorInitInfoE + 0x50
+$ViewportApplyHook = _ZNK2al12ViewRenderer8drawViewERKNS_8ViewInfoEPNS_14DrawSystemInfoERKNS_10ProjectionERKN4sead6CameraEPKN3agl12RenderBufferERKNS9_8ViewportEbbb + 0x199C
+$StagePauseHook1 = _ZN16HakoniwaSequence12exeLoadStageEv + 0x1f4
+$StagePauseHook2 = _ZN16HakoniwaSequence7exeMissEv + 0x13c
+$MoonRefreshText = 0x01835426
+$isPatternReverseHook = 0x0b0840
+$getMofumofuTargetHook = 0x0b0890
+$loadCurrentFileHook = _ZN21StageSceneStateOption20exeLoadDataSelectingEv + 0x13c
+$initMarioModelCommon = 0x004448e8
+$registerDrawListHook = _ZN2al22ExecuteTableHolderDraw4initEPKcRKNS_21ExecuteSystemInitInfoEPKNS_12ExecuteOrderEi + 0x29c
+$registerUpdateListHook = _ZN2al24ExecuteTableHolderUpdate4initEPKcRKNS_21ExecuteSystemInitInfoEPKNS_12ExecuteOrderEi + 0x22c
+$actorExecuteInfoUpdaters1 = _ZN2al20ExecuteRequestKeeper32executeRequestActorMovementAllOnEv + 0x44
+$actorExecuteInfoUpdaters2 = _ZN2al20ExecuteRequestKeeper33executeRequestActorMovementAllOffEv + 0x44
+$actorExecuteInfoDrawers1 = _ZN2al20ExecuteRequestKeeper28executeRequestActorDrawAllOnEv + 0x44
+$actorExecuteInfoDrawers2 = _ZN2al20ExecuteRequestKeeper29executeRequestActorDrawAllOffEv + 0x44
+$actorExecuteInfoDrawers3 = _ZN21alActorSystemFunction18updateExecutorDrawEPN2al9LiveActorE + 0x44
+$kCollisionServerSize = _ZN2al14CollisionPartsC1EPvPKv + 0x34
+$kCollisionServerCtor = _ZN2al14CollisionPartsC1EPvPKv + 0x94
+$initActorImpl = _ZN2al9initActorEPNS_9LiveActorERKNS_13ActorInitInfoE + 0x6c
+$drawCollisionHook = _ZNK2al12ViewRenderer8drawViewERKNS_8ViewInfoEPNS_14DrawSystemInfoERKNS_10ProjectionERKN4sead6CameraEPKN3agl12RenderBufferERKNS9_8ViewportEbbb + 0x11a8
+
+@smo:120
+$SkyInitHook = _ZN2al3Sky14initFromPresetERKNS_13ActorInitInfoE + 0x50
+$ViewportApplyHook = _ZNK2al12ViewRenderer8drawViewERKNS_8ViewInfoEPNS_14DrawSystemInfoERKNS_10ProjectionERKN4sead6CameraEPKN3agl12RenderBufferERKNS9_8ViewportEbbb + 0x199C
+$StagePauseHook1 = _ZN16HakoniwaSequence12exeLoadStageEv + 0x1f4
+$StagePauseHook2 = _ZN16HakoniwaSequence7exeMissEv + 0x13c
+$MoonRefreshText = 0x018c0436
+$isPatternReverseHook = 0x0b05b0
+$getMofumofuTargetHook = 0x0b0600
+$loadCurrentFileHook = _ZN21StageSceneStateOption20exeLoadDataSelectingEv + 0x13c
+$initMarioModelCommon = 0x00462c10
+$registerDrawListHook = _ZN2al22ExecuteTableHolderDraw4initEPKcRKNS_21ExecuteSystemInitInfoEPKNS_12ExecuteOrderEi + 0x29c
+$registerUpdateListHook = _ZN2al24ExecuteTableHolderUpdate4initEPKcRKNS_21ExecuteSystemInitInfoEPKNS_12ExecuteOrderEi + 0x22c
+$actorExecuteInfoUpdaters1 = _ZN2al20ExecuteRequestKeeper32executeRequestActorMovementAllOnEv + 0x44
+$actorExecuteInfoUpdaters2 = _ZN2al20ExecuteRequestKeeper33executeRequestActorMovementAllOffEv + 0x44
+$actorExecuteInfoDrawers1 = _ZN2al20ExecuteRequestKeeper28executeRequestActorDrawAllOnEv + 0x44
+$actorExecuteInfoDrawers2 = _ZN2al20ExecuteRequestKeeper29executeRequestActorDrawAllOffEv + 0x44
+$actorExecuteInfoDrawers3 = _ZN21alActorSystemFunction18updateExecutorDrawEPN2al9LiveActorE + 0x44
+$kCollisionServerSize = _ZN2al14CollisionPartsC1EPvPKv + 0x34
+$kCollisionServerCtor = _ZN2al14CollisionPartsC1EPvPKv + 0x94
+$initActorImpl = _ZN2al9initActorEPNS_9LiveActorERKNS_13ActorInitInfoE + 0x6c
+$drawCollisionHook = _ZNK2al12ViewRenderer8drawViewERKNS_8ViewInfoEPNS_14DrawSystemInfoERKNS_10ProjectionERKN4sead6CameraEPKN3agl12RenderBufferERKNS9_8ViewportEbbb + 0x11a8

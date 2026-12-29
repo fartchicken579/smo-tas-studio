@@ -1,0 +1,4 @@
+build/
+.cache/
+lib/std
+compile_commands.json

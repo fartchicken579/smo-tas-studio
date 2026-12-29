@@ -1,0 +1,54 @@
+--- a/sail/src/fakelib.cpp
++++ b/sail/src/fakelib.cpp
+@@ -7,6 +7,10 @@
+ #include <cstdio>
+ #include <string>
+ #include <unordered_map>
++#ifdef _WIN32
++#define popen _popen
++#define pclose _pclose
++#endif
+ 
+ namespace sail {
+     static void compile(const char* outPath, const char* clangBinary, const char* language, const std::string& source, const std::string& flags, const char* filename) {
+--- a/sail/src/main.cpp
++++ b/sail/src/main.cpp
+@@ -1,3 +1,5 @@
++#include <deque>
++#include <string>
+ #include "config.h"
+ #include "fakelib.h"
+ #include "parser.h"
+@@ -19,7 +21,20 @@
+     }
+     std::vector<const char*> symbolTraversePaths;
+     for (int i = 7; i < argc; i++) {
+-        symbolTraversePaths.push_back(argv[i]);
++        // Windows: cmd.exe does not expand "dir/*/sub" globs, so expand a single "*" here
++        std::string arg = argv[i];
++        size_t star = arg.find("/*/");
++        if (star != std::string::npos) {
++            static std::deque<std::string> sKeepGlob;
++            std::string base = arg.substr(0, star), rest = arg.substr(star + 3);
++            if (std::filesystem::is_directory(base))
++                for (const auto& d : std::filesystem::directory_iterator(base))
++                    if (d.is_directory() && std::filesystem::is_directory(d.path() / rest)) {
++                        sKeepGlob.push_back((d.path() / rest).string());
++                        symbolTraversePaths.push_back(sKeepGlob.back().c_str());
++                    }
++        } else if (std::filesystem::is_directory(arg))
++            symbolTraversePaths.push_back(argv[i]);
+     }
+ 
+     sail::loadConfig(moduleListPath, versionListPath);
+@@ -33,7 +48,9 @@
+             if (!entry.path().string().ends_with(".sym"))
+                 continue;
+ 
+-            const char* path = entry.path().c_str();
++            static std::deque<std::string> sKeepPaths; // Windows: path().c_str() is wchar_t
++            sKeepPaths.push_back(entry.path().string());
++            const char* path = sKeepPaths.back().c_str();
+ 
+             std::string data = sail::readFileString(path);
+             auto syms = sail::parseSymbolFile(data, path);

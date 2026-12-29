@@ -1,0 +1,124 @@
+#pragma once
+// Everything on top of the core: running ahead (Predict.cpp), finding the best angle, ready-made moves (Moves.cpp), overlays (Overlay.cpp), history of edits (Edit.cpp)
+#include "studio/Core.h"
+
+namespace studio {
+
+struct Track {  // one frame of a run
+    sead::Vector3f pos, cap;
+    f32 flat = 0, up = 0;  // speed
+    u8 ground = 0, capOut = 0, cut = 0, change = 0;  // change = another state than the frame before
+};
+extern Track track[cMaxRows + 1];  // the run as it was played, by frame
+extern Track oldTrack[cMaxRows + 1];  // the way that was taken back
+extern s32 oldFrom, oldTo;
+extern s32 trackTo;                // valid up to here
+void trackNow(s32 frame);          // write down the frame that was just played
+
+// ---- running ahead with the real game
+constexpr s32 cMaxAhead = 600;
+struct Ahead {
+    bool ok = false;
+    s32 from = 0, num = 0;
+    Track at[cMaxAhead + 1];
+};
+extern Ahead ahead;      // the last look ahead
+extern s32 aheadFrames;  // how far
+extern bool aheadAuto;
+void askAhead();
+bool aheadBusy();
+s32 aheadRun();          // from framesToRun: updates to do now, -1 = nothing of ours
+bool aheadStop();        // from shouldStop
+s32 aheadRowsLeft();     // -1 = it is running and wants more, 0 = not running
+bool aheadRow(Row* out); // from onMovement: the row to play instead
+void aheadAfter();       // from afterUpdate
+
+// ---- finding the best stick angle by trying it for real
+enum class Goal : u8 { Along, Speed, Height, Near, Lowest, Land, Arrive };
+enum class Kind : u8 { Angle, Shift, Hold };  // Shift = everything from rowFrom on earlier or later, Hold = how long the button pressed on rowFrom is held
+struct Finder {
+    Kind kind = Kind::Angle;
+    f32 radius = 60;             // Goal::Arrive: this near counts as there
+    bool running = false, done = false;
+    s32 rowFrom = 0, rowTo = 0;  // the stick is changed on these rows
+    s32 look = 30;               // judged this many frames after the first changed one
+    f32 from = 0, to = 360, step = 15;
+    s32 refine = 2;              // rounds around the best one, each 5 times finer
+    Goal goal = Goal::Along;
+    f32 direction = 0;           // Goal::Along: degrees, 0 = +x, 90 = -z (as the stick with absStick)
+    sead::Vector3f point;        // Goal::Near
+    bool mustLive = true;
+    // result
+    s32 tries = 0, all = 0;
+    f32 best = 0, bestAngle = 0, first = 0;
+    static constexpr s32 cPlot = 400;
+    f32 angle[cPlot], value[cPlot];
+};
+extern Finder finder;
+void finderStart();
+void finderStop();
+void finderApply();
+
+// ---- versions of a section (Versions.cpp)
+struct Version {
+    char name[72];
+    s32 rows = 0;
+};
+extern Version versions[64];
+extern s32 versionNum;
+extern Track refTrack[cMaxRows + 1];  // the way of the version that is compared with
+extern s32 refTo;                     // -1 = none
+extern char refName[72];
+void versionsLook();
+void versionKeep();
+void versionCompare(s32 i);  // -1 = no longer
+void versionTake(s32 i);     // its inputs into this section, can be undone
+bool versionGain(s32 frame, f32* frames, f32* away);  // how many frames later the other one was here
+
+// ---- moves
+struct Move {
+    const char* group;
+    const char* name;
+    const char* info;
+    s32 (*make)(Row* out, f32 angle, s32 count);  // gives the number of rows; angle = way he goes, count = the number the move asks for
+    const char* countName;                        // nullptr = no number
+    s32 count, least, most;
+    s32 stickFrom = 0;  // > 0: from this row on the stick is worked out when the row is played, from his velocity then
+};
+extern const Move moves[];
+extern const s32 moveNum;
+s32 movePut(s32 index, f32 angle, s32 count);  // writes it into the rows from now on
+// Rows whose stick is worked out in front of their update (look ahead or played): his velocity + beside degrees, left = +
+extern f32 besideAngle;    // 90
+extern bool besideFollow;  // every frame from the velocity of that frame, else the way it was on the first one
+void besideRow(s32 frame, Row* r, bool played);
+void besideOff(s32 frame);  // these rows are now somebody else's; -1 = all
+f32 velocityWay();         // degrees in the world, 0 = +x, 90 = -z
+f32 stickOf(f32 world);    // Ui.cpp
+
+// ---- edits
+void remember();  // in front of a change of rows by hand
+void undo();
+void redo();
+void copyRows(s32 from, s32 to);
+s32 clipSize();
+void pasteRows(s32 at, bool insert);
+void insertRows(s32 at, s32 n);
+void deleteRows(s32 from, s32 to);
+extern s32 selectFrom, selectTo;  // -1 = nothing selected
+
+// ---- overlays
+extern bool showTriangles, showFeet, showArrows, showBody, showPath, showOldPath, showCollision, showWallInfo;
+extern f32 triangleRange;
+void drawOverlays();
+void setCollisionView(bool on);
+void openMenu(s32 page);  // -1 = close
+bool typing();            // a number is being typed: no key is a shortcut
+void typeStart(s32 field);  // 0 1 left stick angle, magnitude; 2 3 right stick
+
+// ---- projects: everything of a section in one file, to go on with it later
+bool openProject(const char* file);
+void saveProject();
+bool projectRows(const char* path);  // only the inputs of a project into this section
+
+}  // namespace studio

@@ -1,0 +1,10 @@
+[submodule "source/sys"]
+	path = source/sys
+	url = https://codeberg.org/fruityloops1/LibHakkun
+[submodule "source/lib/OdysseyHeaders"]
+	path = source/lib/OdysseyHeaders
+	url = https://github.com/MonsterDruide1/OdysseyHeaders
+[submodule "source/lib/imgui"]
+	path = source/lib/imgui
+	url = https://github.com/ocornut/imgui
+	branch = docking

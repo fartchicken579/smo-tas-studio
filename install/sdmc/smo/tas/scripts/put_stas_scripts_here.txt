@@ -1,0 +1,1 @@
+Put .stas scripts here. They show up in TAS Studio under Tab, Open.
