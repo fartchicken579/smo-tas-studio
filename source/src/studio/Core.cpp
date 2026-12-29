@@ -256,6 +256,7 @@ void onMovement(al::Scene* scene) {
         } else if (!(rows[g.cur] == g.pending)) {
             rows[g.cur] = g.pending;
             g.dirty = true;
+            marksOld(g.cur);
         }
     }
     snapSave(g.cur);
@@ -482,12 +483,17 @@ void aheadLanded(s32 frame) {
     STAS::instance()->mIsUseAbsJoystick = sAbs[g.cur];
 }
 
+static constexpr s32 cNever = 1 << 30;
+static s32 sStaleFrom = cNever;  // the first row that is another one than the one that was played
 static void landed(s32 frame) {  // the memory is the one in front of row (frame - 1)
     sHeld = nullptr;             // it holds the stage as it was, not frozen
     g.cur = frame - 1;
     g.mode = Mode::Paused;
     g.target = frame;
-    g.stale = sUnsure;
+    if (frame - 1 <= sStaleFrom)  // from here on the rows of now are played
+        sStaleFrom = cNever, g.stale = sUnsure;
+    else
+        g.stale = true;
     takePending();
     STAS::instance()->mIsUseAbsJoystick = sAbs[g.cur];
     if (trackTo >= frame) {  // the way that is being taken back stays visible
@@ -555,15 +561,18 @@ void goTo(s32 frame) {
         g.mode = Mode::Replay, g.target = frame;  // just play on
         return;
     }
-    if (frame > 0 && snapHas(frame - 1) && !g.stale) {
-        g.back = g.cur - frame;
-        goBack();
-        return;
-    }
+    const s32 good = g.stale && frame > sStaleFrom ? sStaleFrom : frame;  // up to here what is kept fits the rows
     s32 best = -1;
     for (s32 i = 0; i < markCount; i++)
         if (marks[i].ready && marks[i].frame <= frame)
             best = i;
+    if (good > 0 && good < g.cur && snapHas(good - 1) && (!g.stale || sStaleFrom < cNever) && (best < 0 || marks[best].frame <= good)) {
+        g.back = g.cur - good;
+        goBack();
+        if (g.mode == Mode::Paused && frame > g.target)
+            g.mode = Mode::Replay, g.target = frame;
+        return;
+    }
     if (best < 0 || !markLoad(best)) {
         replayTo(frame);
         return;
@@ -585,14 +594,19 @@ void replayTo(s32 frame) {
     if (g.target > g.count)
         g.target = g.count;
     g.stale = false;
+    sStaleFrom = cNever;
     g.mode = Mode::Replay;
     STAS::instance()->mIsUseAbsJoystick = false;
 }
 
 void rowChanged(s32 frame) {
     g.dirty = true;
-    if (frame < g.cur)
+    if (frame < g.cur) {
         g.stale = true;
+        if (frame < sStaleFrom)
+            sStaleFrom = frame;
+    }
+    marksOld(frame);
     if (frame == g.cur)
         g.pending = rows[frame];
     besideOff(frame);
@@ -687,35 +701,38 @@ void setTwo(bool on) {
     replayTo(g.cur);  // the mode is changed in front of the stage load
 }
 
-bool openScript(const char* file) {
-    if (!tryGetStageScene() || !tryGetPlayerActorHakoniwa()) {
-        say("Get into the game first");
-        return false;
-    }
-    sead::FormatFixedSafeString<192> path("sd:/smo/tas/scripts/%s", file);
+// ---- scripts (.stas), read into a place of their own first
+struct Loaded {
+    s32 count = 0, scenario = 0, extraCount = 0;
+    u32 extraUsed = 0;
+    bool two = false;
+    char stage[64] = "", entr[32] = "-";
+    Extra extras[128];
+    u8 data[sizeof(extraData)];
+};
+static Row sIn[cMaxRows], sIn2[cMaxRows];
+static Loaded sNew;
+
+static u8* readFile(const char* path, u32* size) {  // delete[] it
     sead::ScopedCurrentHeapSetter heap(DevGuiManager::instance()->getHeap());
-    FsHelper::LoadData d{.path = path.cstr()};
-    if (FsHelper::loadFileFromPath(d).failed()) {
-        say("Could not read %s", file);
+    FsHelper::LoadData d{.path = path};
+    if (!FsHelper::isFileExist(path) || FsHelper::loadFileFromPath(d).failed())
+        return nullptr;
+    *size = d.bufSize;
+    return (u8*)d.buffer;
+}
+
+static bool readScript(const u8* b, u32 size) {  // into sIn, sIn2, sNew
+    auto rd32 = [&](u32 at) { u32 v = 0; if (at + 4 <= size) memcpy(&v, b + at, 4); return v; };
+    auto rd16 = [&](u32 at) { u16 v = 0; if (at + 2 <= size) memcpy(&v, b + at, 2); return v; };
+    if (size < 60 || memcmp(b, "STAS", 4))
         return false;
-    }
-    const u8* b = d.buffer;
-    const u32 size = d.bufSize;
-    auto rd32 = [&](u32 at) { u32 v; memcpy(&v, b + at, 4); return v; };
-    auto rd16 = [&](u32 at) { u16 v; memcpy(&v, b + at, 2); return v; };
-    if (size < 60 || memcmp(b, "STAS", 4)) {
-        delete[] d.buffer;
-        say("%s is not a script", file);
-        return false;
-    }
-    if (g.dirty)
-        saveTsv();
-    clearTimeline();
+    sNew = Loaded();
     u32 at = 4 + 2 + 2 + 2;  // header: magic, version, addon, extras, title id (packed to 4)
     at = (at + 3) & ~3u;
     at += 8;
     const s32 frames = (s32)rd32(at + 4);
-    g.two = b[at + 12 + 1] != 0;  // kind of the second controller
+    sNew.two = b[at + 12 + 1] != 0;  // kind of the second controller
     at += 12 + 8;
     u32 n = rd16(at);
     at = (at + 2 + n + 3) & ~3u;
@@ -730,12 +747,12 @@ bool openScript(const char* file) {
         u64 len = 0;
         memcpy(&len, b + at + 2, 6);
         const u8* q = b + at + 8;
-        if (at + 8 + len > size)
-            break;
+        if (len > size || at + 8 + len > size)
+            return false;  // half a file
         if (type == CommandType::FRAME) {
             const s32 f = (s32)rd32(at + 8);
             for (; done < f && done < cMaxRows; done++)
-                rows[done] = now1, other[done] = now2;
+                sIn[done] = now1, sIn2[done] = now2;
             frame = f;
         } else if (type == CommandType::CONTROLLER) {
             const auto* c = (const CmdController*)q;
@@ -748,26 +765,65 @@ bool openScript(const char* file) {
             const auto* m = (const CmdMotion*)q;
             if (m->player < 2) {
                 Row& now = m->player ? now2 : now1;
-                const u8 s = m->accel.x < -1 ? cLeft : m->accel.x > 1 ? cRight : m->gyro.x < -1 ? cUp : m->gyro.x > 1 ? cDown : cNone;
+                const u8 k = m->accel.x < -1 ? cLeft : m->accel.x > 1 ? cRight : m->gyro.x < -1 ? cUp : m->gyro.x > 1 ? cDown : cNone;
                 if (m->conId == 0 || m->conId == 2)
-                    now.shake = s;
+                    now.shake = k;
                 if (m->conId == 1 || m->conId == 2)
-                    now.bothHands = s != cNone;
+                    now.bothHands = k != cNone;
             }
         } else if (type == CommandType::GO) {
-            g.scenario = q[0];
+            sNew.scenario = q[0];
             const u32 sl = q[4] | q[5] << 8;
-            snprintf(g.stage, sizeof(g.stage), "%s", (const char*)q + 6);
+            snprintf(sNew.stage, sizeof(sNew.stage), "%s", (const char*)q + 6);
             const u32 e = (6 + sl + 3) & ~3u;
-            snprintf(g.entr, sizeof(g.entr), "%s", (const char*)q + e + 2);
-        } else if (type == CommandType::TPMARIO || type == CommandType::TPCAP || type == CommandType::ABSSTICK || type == CommandType::DEMO)
-            addExtra(frame < 0 ? 0 : frame, type, q, (u32)len);
+            snprintf(sNew.entr, sizeof(sNew.entr), "%s", (const char*)q + e + 2);
+        } else if ((type == CommandType::TPMARIO || type == CommandType::TPCAP || type == CommandType::ABSSTICK || type == CommandType::DEMO) && sNew.extraCount < 128 && sNew.extraUsed + len + 8 <= sizeof(sNew.data)) {
+            sNew.extras[sNew.extraCount++] = {frame < 0 ? 0 : frame, type, (u16)len, sNew.extraUsed};
+            memcpy(sNew.data + sNew.extraUsed, q, len);
+            sNew.extraUsed += ((u32)len + 7) & ~7u;
+        }
         at += 8 + (u32)len;
     }
     for (; done < frames && done < cMaxRows; done++)
-        rows[done] = now1, other[done] = now2;
-    g.count = done;
-    delete[] d.buffer;
+        sIn[done] = now1, sIn2[done] = now2;
+    sNew.count = done;
+    return done > 0;
+}
+static void takeExtras() {
+    memcpy(extras, sNew.extras, sizeof(extras));
+    memcpy(extraData, sNew.data, sizeof(extraData));
+    g.extraCount = sNew.extraCount, g.extraUsed = sNew.extraUsed;
+}
+
+bool openScript(const char* file) {
+    if (!tryGetStageScene() || !tryGetPlayerActorHakoniwa()) {
+        say("Get into the game first");
+        return false;
+    }
+    char path[192];
+    snprintf(path, sizeof(path), "sd:/smo/tas/scripts/%s", file);
+    u32 size = 0;
+    u8* b = readFile(path, &size);
+    const bool ok = b && readScript(b, size);
+    delete[] b;
+    if (!ok) {
+        say(b ? "%s is not a script" : "Could not read %s", file);
+        return false;
+    }
+    if (g.dirty)
+        saveTsv();
+    clearTimeline();
+    memcpy(rows, sIn, sizeof(Row) * sNew.count);
+    memcpy(other, sIn2, sizeof(Row) * sNew.count);
+    g.count = sNew.count, g.two = sNew.two;
+    takeExtras();
+    if (sNew.stage[0]) {
+        g.scenario = sNew.scenario;
+        snprintf(g.stage, sizeof(g.stage), "%s", sNew.stage);
+        snprintf(g.entr, sizeof(g.entr), "%s", sNew.entr);
+    }
+    snprintf(g.source_, sizeof(g.source_), "%s", file);
+    liveSeen(true);
     snprintf(g.name, sizeof(g.name), "%s", file);
     if (char* dot = strstr(g.name, ".stas"))
         *dot = 0;
@@ -787,12 +843,101 @@ bool openScript(const char* file) {
     return true;
 }
 
+// ---- live: the script this section was opened from is watched. Changed outside (spreadsheet), its rows come in, the savestates in front of the first change stay, and the game plays up to the frame he was on
+bool liveOn = true;
+static u64 sLiveHash = 0, sLiveNew = 0;
+static u64 hashOf(const u8* b, u32 n) {
+    u64 h = 0xcbf29ce484222325ull ^ n;
+    for (u32 i = 0; i < n; i++)
+        h = (h ^ b[i]) * 0x100000001b3ull;
+    return h;
+}
+void liveSeen(bool now) {  // what the file holds is what we have
+    char path[192];
+    snprintf(path, sizeof(path), "sd:/smo/tas/scripts/%s", g.source_);
+    u32 size = 0;
+    u8* b = now && g.source_[0] ? readFile(path, &size) : nullptr;
+    sLiveHash = sLiveNew = b ? hashOf(b, size) : 0;
+    delete[] b;
+}
+static bool sameExtra(const Extra& a, const u8* ad, const Extra& b, const u8* bd) { return a.frame == b.frame && a.type == b.type && a.size == b.size && !memcmp(ad + a.data, bd + b.data, a.size); }
+static void liveTake() {
+    if (g.who)
+        swapPlayers(), g.who = 0;
+    const bool other_ = sNew.two != g.two || (sNew.stage[0] && (strcmp(sNew.stage, g.stage) || strcmp(sNew.entr, g.entr) || sNew.scenario != g.scenario));
+    s32 first = 0, differ = 0;
+    const s32 most = sNew.count > g.count ? sNew.count : g.count;
+    for (s32 i = most - 1; i >= 0; i--)
+        if (i >= sNew.count || i >= g.count || !(sIn[i] == rows[i]) || !(sIn2[i] == other[i]))
+            first = i, differ++;
+    if (!differ)
+        first = most;
+    for (s32 i = 0; i < 128 && (i < sNew.extraCount || i < g.extraCount); i++) {  // a changed /tp and so on counts from its frame
+        const bool a = i < sNew.extraCount, b = i < g.extraCount;
+        if (a && b && sameExtra(sNew.extras[i], sNew.data, extras[i], extraData))
+            continue;
+        const s32 f = a && b ? (sNew.extras[i].frame < extras[i].frame ? sNew.extras[i].frame : extras[i].frame) : a ? sNew.extras[i].frame : extras[i].frame;
+        differ++;
+        if (f < first)
+            first = f;
+        break;
+    }
+    if (!differ && !other_)
+        return;
+    remember();
+    besideOff(-1);
+    const s32 was = g.cur;
+    memcpy(rows, sIn, sizeof(Row) * sNew.count);
+    memcpy(other, sIn2, sizeof(Row) * sNew.count);
+    if (g.count > sNew.count)
+        memset(other + sNew.count, 0, sizeof(Row) * (g.count - sNew.count));
+    g.count = sNew.count, g.two = sNew.two;
+    takeExtras();
+    if (sNew.stage[0]) {
+        g.scenario = sNew.scenario;
+        snprintf(g.stage, sizeof(g.stage), "%s", sNew.stage);
+        snprintf(g.entr, sizeof(g.entr), "%s", sNew.entr);
+    }
+    rowChanged(first);
+    g.dirty = true;
+    takePending();
+    ahead.ok = false;
+    const s32 to = was > g.count ? g.count : was;
+    if (other_ || first < 3)
+        replayTo(to);  // the start itself is another one
+    else if (first < was)
+        askGoTo(to);
+    say("Script changed from frame %d on", first);
+}
+static void liveLook() {  // once per picture
+    static s32 t = 0;
+    if (!liveOn || !g.source_[0] || ++t % 20 || g.mode != Mode::Paused || g.cur < g.target || g.back || g.jump >= 0 || sGoTo >= 0 || aheadBusy() || typing())
+        return;
+    char path[192];
+    snprintf(path, sizeof(path), "sd:/smo/tas/scripts/%s", g.source_);
+    u32 size = 0;
+    u8* b = readFile(path, &size);
+    if (!b)
+        return;
+    const u64 h = hashOf(b, size);
+    if (h != sLiveHash && h == sLiveNew) {  // the same twice: whoever writes it is done
+        sLiveHash = h;
+        if (readScript(b, size))
+            liveTake();
+        else
+            say("%s could not be read, waiting for the next change", g.source_);
+    }
+    sLiveNew = h;
+    delete[] b;
+}
+
 struct ProjectHead {
     char magic[8];
     s32 count, extraCount, markCount, scenario, zero, cur;
     u32 extraUsed;
     char stage[64], entr[32];
 };
+static const char cFrom[8] = {'S', 'C', 'R', 'I', 'P', 'T', 0, 0};  // the script it was opened from
 static const char cTwo[8] = {'P', 'L', 'A', 'Y', 'E', 'R', '2', 0};
 static bool readSecond(nn::fs::FileHandle f, s64 size, const ProjectHead& h, Row* out) {  // false = a section for one player
     const s64 at = sizeof(h) + sizeof(Row) * h.count + sizeof(Extra) * h.extraCount + h.extraUsed + sizeof(s32) * h.markCount;
@@ -815,7 +960,7 @@ void saveProject() {
         const void* at;
         size_t size;
     } parts[] = {{&h, sizeof(h)}, {g.who ? other : rows, sizeof(Row) * g.count}, {extras, sizeof(Extra) * g.extraCount}, {extraData, g.extraUsed}, {frames, sizeof(s32) * markCount},
-                 {cTwo, g.two ? sizeof(cTwo) : 0}, {g.who ? rows : other, g.two ? sizeof(Row) * g.count : 0}};
+                 {cTwo, g.two ? sizeof(cTwo) : 0}, {g.who ? rows : other, g.two ? sizeof(Row) * g.count : 0}, {cFrom, g.source_[0] ? sizeof(cFrom) : 0}, {g.source_, g.source_[0] ? sizeof(g.source_) : 0}};
     if (FsHelper::isFileExist(path.cstr()))
         nn::fs::DeleteFile(path.cstr());
     nn::fs::FileHandle f;
@@ -837,7 +982,7 @@ bool projectRows(const char* path) {
         return false;
     s64 size = 0;
     nn::fs::GetFileSize(&size, f);
-    static Row in[cMaxRows], in2[cMaxRows];
+    Row *in = sIn, *in2 = sIn2;
     const bool ok = size >= (s64)sizeof(h) && nn::fs::ReadFile(f, 0, &h, sizeof(h)).IsSuccess() && !memcmp(h.magic, "TASSTUD1", 8) && h.count >= 0 && h.count <= cMaxRows &&
                     size >= (s64)(sizeof(h) + sizeof(Row) * h.count) && (!h.count || nn::fs::ReadFile(f, sizeof(h), in, sizeof(Row) * h.count).IsSuccess());
     const bool two = ok && g.two && readSecond(f, size, h, in2);
@@ -897,6 +1042,11 @@ bool openProject(const char* file) {
             pos += p.size;
         }
     g.two = readSecond(f, size, h, other);
+    if (char mark[8]; size >= (s64)(sizeof(cFrom) + sizeof(g.source_)) && nn::fs::ReadFile(f, size - sizeof(g.source_) - 8, mark, 8).IsSuccess() && !memcmp(mark, cFrom, 8)) {
+        nn::fs::ReadFile(f, size - sizeof(g.source_), g.source_, sizeof(g.source_));
+        g.source_[sizeof(g.source_) - 1] = 0;
+    }
+    liveSeen(true);  // his own changes since then stay; only a new change of the script comes in
     nn::fs::CloseFile(f);
     g.count = h.count, g.extraCount = h.extraCount, g.scenario = h.scenario, g.zero = h.zero, g.extraUsed = h.extraUsed;
     memcpy(g.stage, h.stage, sizeof(g.stage));
@@ -1332,6 +1482,7 @@ void updateKeys() {
     commandFile();
     if (!isOn())
         return;
+    liveLook();
     countTaps();
     if (typing() || ImGui::GetIO().WantTextInput) {  // digits, . and , are text now
         sTapNext = sTapBack = 0;

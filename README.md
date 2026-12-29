@@ -11,6 +11,7 @@ It is a mod for Super Mario Odyssey **1.0.0** on the **Eden** emulator (PC). It 
 - [Your first TAS](#your-first-tas)
 - [All keys](#all-keys)
 - [Your files, and opening scripts](#your-files-and-opening-scripts)
+- [Live scripts: edit in your spreadsheet](#live-scripts-edit-in-your-spreadsheet-watch-in-the-game)
 - [What else is in it](#what-else-is-in-it)
 - [If something goes wrong](#if-something-goes-wrong)
 - [Known limits](#known-limits)
@@ -152,7 +153,23 @@ Everything is in Eden's SD card folder, `sdmc/smo/tas`. (In Eden: *File, Open Ed
 | `studio` | Your TASes. `.tsv` is the script, that is **the file to share**. `.tas` is TAS Studio's own file with your savestates |
 | `scripts` | Put `.stas` scripts here to open them with **Tab, Open** |
 
-The `.tsv` files are normal [TSV-TAS-2](https://github.com/Xiivler/TSV-TAS-2) scripts. Its converter turns them into `.stas`, which LunaKit plays: `python tsv-tas.py -s your_tas.tsv`. To open somebody's `.tsv` here, convert it to `.stas` first and put it into `scripts`.
+The `.tsv` files are normal [TSV-TAS-2](https://github.com/Xiivler/TSV-TAS-2/tree/stas-dev) scripts. Its converter (from the **stas-dev** branch, the main one writes an older format) turns them into `.stas`, which LunaKit plays: `python tsv-tas.py -s your_tas.tsv your_tas.stas`. To open somebody's `.tsv` here, convert it the same way and put the `.stas` into `scripts`, or use a live script.
+
+## Live scripts: edit in your spreadsheet, watch in the game
+
+You can keep writing your script in Google Sheets, Excel or a text editor. The game takes in every change while it runs. Your savestates before the change stay, and the game goes back to the frame you were on, with the new inputs.
+
+You need Python 3 ([Windows download](https://www.python.org/downloads/)).
+
+1. Start the helper:
+   - **A `.tsv` file:** drag it onto `Live script.bat`.
+   - **A Google Sheet:** share it as *Anyone with the link* (viewer is enough), start `Live script.bat` and paste the link. Copy the link while the right tab of the sheet is open.
+   - **Linux and macOS:** `bash live.sh your_script.tsv`, or the link in quotes.
+2. The first time, it asks to download Xiivler's converter TSV-TAS-2. Type `y`.
+3. In the game: **Tab, Open**, and pick the script.
+4. Edit. A saved file arrives in about a second, a Google Sheet within a few seconds.
+
+If the script has a mistake, the helper says so and the game keeps the last good one. A change replaces what you changed inside the game, and `Ctrl Z` brings that back. To switch it off: Tab, Section, *Live*.
 
 ## What else is in it
 

@@ -224,7 +224,7 @@ void besideRow(s32 frame, Row* r, bool played) {
     const f32 a = stickOf(sBesideWay + sBesideBy) * .01745329f;
     r->lx = (s16)(cosf(a) * 32767), r->ly = (s16)(sinf(a) * 32767);
     if (!(rows[frame] == *r))
-        g.dirty = true;
+        g.dirty = true, marksOld(frame);
     rows[frame] = *r;
     if (frame == g.cur)
         g.pending = *r;

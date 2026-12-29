@@ -662,6 +662,12 @@ void markToggle(s32 frame) {  // the state of now = in front of row (frame)
     say("Savestate on frame %d", frame);
 }
 
+void marksOld(s32 frame) {
+    for (s32 i = 0; i < markCount; i++)
+        if (marks[i].frame > frame)
+            marks[i].ready = false;  // made again when a replay comes past
+}
+
 s32 snapFirst() {
     if (!sceneOk() || al::getSceneHeap() != sHeap || sShadowFrame < 0)
         return -1;

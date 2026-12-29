@@ -68,6 +68,7 @@ static void byMouse() {
     if (g.cur >= 0 && g.cur < g.count && !(rows[g.cur] == g.pending)) {
         rows[g.cur] = g.pending;
         g.dirty = true;
+        marksOld(g.cur);
     }
 }
 
@@ -637,6 +638,12 @@ static void pageSection() {
         setTwo(two), sMenu = false;
     if (g.two)
         hintText("Keys 1 and 2, or P1 and P2 on the controller picture, choose whose inputs you set. The other player's buttons are small red marks in the timeline.");
+    if (g.source_[0]) {
+        ImGui::Checkbox("Live: take in changes of the script", &liveOn);
+        char s[160];
+        snprintf(s, sizeof(s), "%s. Savestates in front of the first change stay.", g.source_);
+        hintText(s);
+    }
     if (bigButton("Start the clock here", "The time at the top counts from this frame"))
         g.zero = g.cur, sMenu = false;
     if (bigButton("Save now", "It also saves by itself when you stop"))

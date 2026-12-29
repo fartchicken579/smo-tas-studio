@@ -141,6 +141,8 @@ if ($others) {
 New-Item -ItemType Directory -Force (Join-Path $mod 'exefs') | Out-Null
 Copy-Item -Force (Join-Path $here 'mod\exefs\*') (Join-Path $mod 'exefs')
 Copy-Item -Force -Recurse (Join-Path $here 'sdmc\*') $sd
+$live = Join-Path (Split-Path $here) 'live'      # so that Live script.bat knows where the scripts go
+if (Test-Path -LiteralPath $live) { [IO.File]::WriteAllText((Join-Path $live 'where.txt'), $sd) }
 
 # ---- settings: a copy of the file first, and the old values in installed.json
 if ($old) { Restore-Settings } else { Copy-Item -Force -LiteralPath $ini "$ini.before-tas-studio" }

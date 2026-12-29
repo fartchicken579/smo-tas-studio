@@ -37,6 +37,7 @@ struct Core {
     s32 extraCount = 0;
     u32 extraUsed = 0;
     bool two = false;        // two player mode: Cappy has his own controller
+    char source_[96] = "";   // the script in sd:/smo/tas/scripts it was opened from (live changes)
     s32 who = 0;             // whose inputs are in rows (the ones that are edited); the other's are in other
 };
 
@@ -46,6 +47,9 @@ extern Row rows[cMaxRows];
 extern Row other[cMaxRows];           // the player who is not edited; always empty behind g.count
 void takePlayer(s32 who);             // edit the other one
 void setTwo(bool on);
+extern bool liveOn;                     // take in changes of that script
+void liveSeen(bool now);
+void marksOld(s32 frame);             // row (frame) is another one now: savestates behind it are of the old run
 extern Extra extras[128];
 extern u8 extraData[0x4000];
 

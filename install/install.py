@@ -203,6 +203,8 @@ def main():
     for f in ('subsdk4', 'main.npdm'):
         shutil.copyfile(HERE / 'mod/exefs' / f, mod / 'exefs' / f)
     shutil.copytree(HERE / 'sdmc', sd, dirs_exist_ok=True)
+    if (HERE.parent / 'live').is_dir():  # so that live.sh knows where the scripts go
+        (HERE.parent / 'live/where.txt').write_text(str(sd), 'utf-8')
 
     if old:
         restore()
