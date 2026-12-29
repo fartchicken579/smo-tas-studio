@@ -81,6 +81,7 @@ Write-Host ''
 # what is changed in Eden: file, section, key, value
 $wanted = @(
     @($ini, 'Controls', 'keyboard_enabled', 'true'), @($ini, 'Controls', 'mouse_enabled', 'true'),
+    @($ini, 'Controls', 'player_1_connected', 'true'),      # the second controller, for two player TASes (Eden counts from 0)
     @($ini, 'UI', 'Shortcuts\Main%20Window\Toggle%20Turbo%20Speed\KeySeq', ''),
     @($ini, 'UI', 'Shortcuts\Main%20Window\Direct%20Connect%20to%20Room\KeySeq', ''),
     @($ini, 'UI', 'Shortcuts\Main%20Window\Toggle%20Performance%20Overlay\KeySeq', ''))

@@ -20,7 +20,7 @@ It is a mod for Super Mario Odyssey **1.0.0** on the **Eden** emulator (PC). It 
 
 | | |
 |---|---|
-| Computer | Windows 10 or 11, or Linux ([new, please report](#linux)), with at least **16 GB of RAM** (8 GB is not enough) |
+| Computer | Windows 10 or 11, or Linux or macOS ([new, please report](#linux-and-macos)), with at least **16 GB of RAM** (8 GB is not enough) |
 | Emulator | **Eden**, already set up so that Super Mario Odyssey runs. Tested with v0.2.1 |
 | Game | Super Mario Odyssey **version 1.0.0**, your own copy. If you installed an update, turn it off: right click the game in Eden, Properties, Add-Ons |
 | Input | Keyboard and mouse. A controller helps, but is not needed |
@@ -45,9 +45,9 @@ It does not work on a real Switch, and other emulators are not tested. The game,
 
 To change the version later, run `Install.bat` again.
 
-### Linux
+### Linux and macOS
 
-The mod is the same, only the installer is different. **It has not been tried on a real Linux PC yet**, so please [tell us](https://github.com/fartchicken579/smo-tas-studio/issues) how it went. You need Python 3, which most systems already have.
+The mod is the same, only the installer is different. **It has not been tried on a real Linux PC or Mac yet**, so please [tell us](https://github.com/fartchicken579/smo-tas-studio/issues) how it went. You need Python 3, which most systems already have.
 
 1. [Download the zip](https://github.com/fartchicken579/smo-tas-studio/archive/refs/heads/main.zip) and unzip it.
 2. Close Eden.
@@ -70,11 +70,11 @@ Start the game and load your save. For the first few seconds in the kingdom, the
 
 - It adds the mod folder `TAS Studio` to Eden's mods for this game, and the folders `TASStudio` and `smo` to Eden's SD card folder.
 - Only for Super Mario Odyssey: it sets Eden's memory layout to 8 GB (Normal) or 6 GB (Light).
-- It turns on Eden's emulated keyboard and mouse.
+- It turns on Eden's emulated keyboard and mouse, and the second controller (for two player TASes).
 - It clears three Eden hotkeys that clash with undo, copy and paste: `Ctrl Z` (turbo), `Ctrl C` (connect to room), `Ctrl V` (performance overlay).
 - If LunaKit or another mod uses the same slot (`subsdk4`), it is moved to the folder `TAS Studio - other mods`. Nothing is deleted.
 
-A copy of your old settings is kept next to them, as `qt-config.ini.before-tas-studio`. `Uninstall.bat` (Linux: `uninstall.sh`) puts everything back.
+A copy of your old settings is kept next to them, as `qt-config.ini.before-tas-studio`. `Uninstall.bat` (Linux, macOS: `uninstall.sh`) puts everything back.
 </details>
 
 <details>
@@ -84,7 +84,7 @@ A copy of your old settings is kept next to them, as `qt-config.ini.before-tas-s
 2. Turn off LunaKit and any other mod that has a file named `subsdk4`.
 3. Copy everything in `install/sdmc` into Eden's `sdmc` folder.
 4. In the game's Properties, set the memory layout to **8 GB** (or 6 GB for the light version).
-5. In Eden's controller settings, under *Advanced*, turn on the emulated keyboard and mouse.
+5. In Eden's controller settings, under *Advanced*, turn on the emulated keyboard and mouse. For two player TASes, also connect Player 2.
 6. In Eden's hotkey settings, clear `Ctrl Z`, `Ctrl C` and `Ctrl V`.
 </details>
 
@@ -113,6 +113,7 @@ It saves by itself two seconds after you stop.
 | `M` | savestate on this frame, or remove it |
 | `[` `]` | to the savestate before, or after |
 | `F` | free camera while paused |
+| `1` `2` | with two players: set the inputs of player 1 or player 2 |
 | `Tab` | menu |
 | `Ctrl Z`, `Ctrl Y` | undo, redo |
 | `Ctrl C`, `Ctrl V` | copy the selected frames, paste them here (`Ctrl Shift V` pushes the rest back) |
@@ -137,6 +138,7 @@ It saves by itself two seconds after you stop.
 | Right click a frame number | on the current frame, place a savestate. On a savestate, remove it |
 | Shift and drag over the numbers | select frames. A typed stick then goes into all of them |
 | Look at the green line | that is how far `,` can still go back. The number of frames is at its left |
+| Look at the small red marks | the buttons of the other player, with two players |
 | Look at the orange triangles | those are savestates. Gray ones need a replay first |
 
 **Free camera:** hold the right mouse button to look, `W A S D` to move, `E` and `Q` for up and down, Shift for faster, the wheel changes the speed.
@@ -154,7 +156,7 @@ The `.tsv` files are normal [TSV-TAS-2](https://github.com/Xiivler/TSV-TAS-2) sc
 
 ## What else is in it
 
-**Moves** (Tab, Moves): 21 ready-made moves with good timings, such as spin pound roll, throw to quickturn roll, roll boosts and cutscene skip. *Roll cancel, 90 by itself* measures Mario's velocity and holds the stick 90 degrees beside it.
+**Moves** (Tab, Moves): 22 ready-made moves with good timings, such as spin pound roll, throw to quickturn roll, roll boosts and cutscene skip. *Roll cancel, 90 by itself* measures Mario's velocity and holds the stick 90 degrees beside it. *Vector, 90 by itself* does the same in the air.
 
 ![The list of moves](pictures/moves.png)
 
@@ -162,6 +164,8 @@ The `.tsv` files are normal [TSV-TAS-2](https://github.com/Xiivler/TSV-TAS-2) sc
 
 ![A paused jump seen with the free camera](pictures/free_camera.png)
 
+- **Two players**: Tab, Section, *Two players*. Then set Mario's and Cappy's inputs one after the other. Two player scripts open and save like all others.
+- **Numbers**: choose what the panel shows, such as what Mario really moved, his velocity along the slope, or the angle between his velocity and facing. You can also follow up to 6 objects, for example a moon that has not appeared yet, and see how far away they are and which stick angle points at them.
 - **Look ahead** (`T`): runs the real game ahead, draws the path and goes back. It is not an estimate.
 - **Best try**: tries many stick angles, timings or button lengths in the real game and keeps the best one. You choose what counts: farthest, fastest, highest, lowest, closest to a point, lands first, or gets there first.
 - **Quickturn roll**: works out speed and direction after a quickturn roll.
@@ -188,7 +192,6 @@ Still stuck? Open an [issue](https://github.com/fartchicken579/smo-tas-studio/is
 
 ## Known limits
 
-- Two player scripts open, but player 2 is left out.
 - Going back never stops inside a cutscene or a door.
 - `+` one frame before a cutscene can crash the emulator now and then.
 - A very long *Best try* can get stuck. Close Eden and start again, your work is saved.
@@ -198,7 +201,7 @@ Still stuck? Open an [issue](https://github.com/fartchicken579/smo-tas-studio/is
 
 ## Uninstall
 
-Close Eden, start `Uninstall.bat` and choose the same `eden.exe`. On Linux, run `bash uninstall.sh`. Your settings and other mods come back, and your TASes stay.
+Close Eden, start `Uninstall.bat` and choose the same `eden.exe`. On Linux and macOS, run `bash uninstall.sh`. Your settings and other mods come back, and your TASes stay.
 
 ## Source code and credits
 

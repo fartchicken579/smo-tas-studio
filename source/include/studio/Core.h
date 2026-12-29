@@ -36,11 +36,16 @@ struct Core {
     s32 noteTime = 0;
     s32 extraCount = 0;
     u32 extraUsed = 0;
+    bool two = false;        // two player mode: Cappy has his own controller
+    s32 who = 0;             // whose inputs are in rows (the ones that are edited); the other's are in other
 };
 
 extern Core g;
 extern bool particles;                // only for watching: with them on, going back is off
 extern Row rows[cMaxRows];
+extern Row other[cMaxRows];           // the player who is not edited; always empty behind g.count
+void takePlayer(s32 who);             // edit the other one
+void setTwo(bool on);
 extern Extra extras[128];
 extern u8 extraData[0x4000];
 
@@ -49,6 +54,7 @@ struct Readout {
     sead::Vector3f pos, vel, cap;
     f32 yaw = 0, moved = 0;
     bool ground = false, capOut = false;
+    sead::Vector3f normal;  // of the ground he is on
     char state[40] = "", nerve[32] = "", anim[40] = "";
 };
 void readOut(Readout* out);
@@ -103,6 +109,8 @@ bool aheadBlank();
 void askGoTo(s32 frame);              // goTo at the start of the next update
 void goTo(s32 frame);                 // the fastest way there: single steps back, a savestate, or a replay
 void snapClear();
+void quiet();                         // all sound effects off: what was playing does not belong to the frame that comes back
+extern bool quietOn;
 // Camera.cpp: free camera while paused
 bool camOn();
 void camSet(bool on);
@@ -111,6 +119,6 @@ void camKeys(bool overUi);
 void actorReport(char* out, s32 size);
 extern sead::Matrix34f drawnView;
 extern sead::Matrix44f drawnProj;
-void restorePad(const Row& r);        // the pad as the game saw it on that row
+void restorePad(s32 frame);           // the pads as the game saw them on that row
 
 }  // namespace studio

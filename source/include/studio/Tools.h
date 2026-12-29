@@ -83,7 +83,7 @@ struct Move {
     s32 (*make)(Row* out, f32 angle, s32 count);  // gives the number of rows; angle = way he goes, count = the number the move asks for
     const char* countName;                        // nullptr = no number
     s32 count, least, most;
-    s32 stickFrom = 0;  // > 0: from this row on the stick is worked out when the row is played, from his velocity then
+    s32 stickFrom = -1;  // from 0: from this row on the stick is worked out when the row is played, from his velocity then
 };
 extern const Move moves[];
 extern const s32 moveNum;
@@ -95,6 +95,26 @@ void besideRow(s32 frame, Row* r, bool played);
 void besideOff(s32 frame);  // these rows are now somebody else's; -1 = all
 f32 velocityWay();         // degrees in the world, 0 = +x, 90 = -z
 f32 stickOf(f32 world);    // Ui.cpp
+
+// ---- objects of the stage (Actors.cpp)
+struct ActorInfo {
+    char name[48] = "", kind[48] = "";
+    sead::Vector3f pos, vel;
+    bool there = false, hidden = false;       // alive; clipped by the game
+    f32 flat = 0, up = 0, all = 0, way = 0;   // from Mario; way = world degrees
+};
+struct Watched {
+    s32 index = 0;
+    char kind[48] = "";
+};
+constexpr s32 cMaxWatched = 6;
+extern Watched watched[cMaxWatched];
+extern s32 watchedNum;
+s32 actorNum();
+bool actorLook(s32 index, ActorInfo* o);
+s32 actorFind(const char* text, bool thereOnly, s32* out, s32 most);
+void watchToggle(s32 index);
+bool watchLook(s32 i, ActorInfo* o);
 
 // ---- edits
 void remember();  // in front of a change of rows by hand

@@ -334,6 +334,13 @@ void drawOverlays() {
         if (p->mHackCap && !p->mHackCap->mFlags->isModelHidden)
             ring(al::getTrans(p->mHackCap), 45, IM_COL32(255, 110, 200, 230), 2);
     }
+    for (s32 i = 0; i < watchedNum; i++)
+        if (ActorInfo a; watchLook(i, &a)) {
+            const ImU32 c = a.there ? IM_COL32(255, 178, 62, 230) : IM_COL32(139, 143, 158, 200);
+            line(middle, a.pos, (c & 0x00FFFFFF) | 0x60000000, 1.5f);
+            ring(a.pos, 50, c, 2);
+            label(a.pos, c, a.name);
+        }
     if (showFeet) {  // the three arrows he stands with: 30 out, one ahead, 120 degrees apart
         sead::Vector3f t[3];
         const f32 a0 = atan2f(front.x, front.z);

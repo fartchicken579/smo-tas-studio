@@ -3,6 +3,10 @@
 
 #include "imgui.h"
 
+#include "game/Util/PlayerCollisionUtil.h"
+#include "al/Library/Controller/GamePadSystem.h"
+#include "game/Util/StageInputFunction.h"
+
 #include "nn/fs/fs_directories.h"
 #include "nn/fs/fs_files.h"
 
@@ -58,6 +62,7 @@ namespace studio {
 
 Core g;
 Row rows[cMaxRows];
+Row other[cMaxRows];
 Extra extras[128];
 u8 extraData[0x4000];
 
@@ -89,8 +94,8 @@ static al::NpadController* pad(s32 player) {
     return (al::NpadController*)sead::ControllerMgr::instance()->getController(al::getPlayerControllerPort(player));
 }
 
-static void applyRow(const Row& r) {
-    al::NpadController* c = pad(0);
+static void applyRow(s32 player, const Row& r) {
+    al::NpadController* c = pad(player);
     if (!c)
         return;
     const u32 held = c->mPadHold.getDirect();
@@ -121,8 +126,16 @@ static void applyRow(const Row& r) {
     }
 }
 
-void restorePad(const Row& r) {
-    applyRow(r);
+// both players of a frame, player 1 first (as a script does it); mine = the row of the one that is edited
+static void applyBoth(s32 frame, const Row& mine) {
+    const Row his = g.two && frame >= 0 && frame < g.count ? other[frame] : Row();
+    applyRow(0, g.who ? his : mine);
+    if (g.two)
+        applyRow(1, g.who ? mine : his);
+}
+
+void restorePad(s32 frame) {
+    applyBoth(frame, rows[frame]);
 }
 
 static void applyExtra(const Extra& e) {
@@ -184,7 +197,7 @@ void onMovement(al::Scene* scene) {
             if (extras[i].frame == ahead.from + ahead.num)
                 applyExtra(extras[i]);
         besideRow(ahead.from + ahead.num, &r, false);
-        applyRow(r);
+        applyBoth(ahead.from + ahead.num, r);
         sConsumed = true;
         return;
     }
@@ -200,14 +213,18 @@ void onMovement(al::Scene* scene) {
         readOut(&now);
         calm = now.state[0] && strcmp(now.state, "Bind") ? calm + 1 : 0;
         if (calm < (moonDemo() ? 320 : 5) && ++waited < 3000) {
-            applyRow(Row());
+            applyBoth(-1, Row());
             sConsumed = true;
             return;
         }
         waited = calm = 0;
         sMoon = false;
-        Row none;
-        applyRow(none);
+        if (rs::isSeparatePlay(scene) != g.two) {  // as STAS does it
+            HakoniwaSequence* s = tryGetHakoniwaSequence();
+            if (g.two ? ControllerAppletFunction::connectControllerSeparatePlay(s->mGamePadSystem) : ControllerAppletFunction::connectControllerSinglePlay(s->mGamePadSystem))
+                rs::changeSeparatePlayMode(scene, g.two);
+        }
+        applyBoth(-1, Row());
         dataStart(g.fresh);
         g.fresh = false;
         ChangeStageInfo info(holder, g.entr, g.stage, false, g.scenario, (ChangeStageInfo::SubScenarioType)0);
@@ -219,7 +236,7 @@ void onMovement(al::Scene* scene) {
         return;
     }
     if (g.cur == 1 && !(sNewScene && scene == tryGetStageScene() && al::isLessEqualStep(scene, 1))) {  // a cutscene or a door holds the stage load back: the rows wait for the new stage
-        applyRow(Row());
+        applyBoth(-1, Row());
         sConsumed = true;
         return;
     }
@@ -247,7 +264,7 @@ void onMovement(al::Scene* scene) {
         if (extras[i].frame == g.cur)
             applyExtra(extras[i]);
     besideRow(g.cur, &rows[g.cur], true);
-    applyRow(rows[g.cur]);
+    applyBoth(g.cur, rows[g.cur]);
     g.cur++;
     sConsumed = true;
 }
@@ -560,6 +577,7 @@ void replayTo(s32 frame) {
     if (!isOn() || aheadBusy())
         return;
     snapClear();
+    quiet();
     sQuiet = 0;
     g.began = false;
     g.cur = -1;
@@ -599,6 +617,7 @@ static void clearTimeline() {
     snapClear();
     markCount = 0;
     g = Core();
+    memset(other, 0, sizeof(other));
 }
 
 void newSection() {
@@ -624,6 +643,7 @@ void newSection() {
         if (!FsHelper::isFileExist(path.cstr()))
             break;
     }
+    g.two = rs::isSeparatePlay(tryGetStageScene());  // as the game is now
     addExtra(1, CommandType::TPMARIO, &tp, sizeof(tp));
     for (s32 i = 0; i < cSettle; i++)
         rows[i] = Row();
@@ -632,6 +652,39 @@ void newSection() {
     g.mode = Mode::Paused;
     replayTo(cSettle);
     say("New section %s", g.name);
+}
+
+static void swapPlayers() {
+    for (s32 i = 0; i < cMaxRows; i++) {
+        const Row r = rows[i];
+        rows[i] = other[i], other[i] = r;
+    }
+}
+void takePlayer(s32 who) {
+    if (!g.two || who == g.who || g.mode != Mode::Paused || g.cur < g.target || aheadBusy())
+        return;
+    if (g.source != Core::FromRow && g.cur >= 0 && g.cur < cMaxRows && !(g.pending == Row())) {  // what was being set is not lost
+        rows[g.cur] = g.pending;
+        if (g.count <= g.cur)
+            g.count = g.cur + 1;
+        g.dirty = true;
+    }
+    besideOff(-1);
+    swapPlayers();
+    g.who = who;
+    takePending();
+    say("Now setting player %d%s", who + 1, who ? " (Cappy)" : "");
+}
+void setTwo(bool on) {
+    if (g.two == on || !isOn() || aheadBusy())
+        return;
+    if (!on)
+        takePlayer(0);
+    if (!on && g.who)
+        return;
+    g.two = on;
+    g.dirty = true;
+    replayTo(g.cur);  // the mode is changed in front of the stage load
 }
 
 bool openScript(const char* file) {
@@ -662,6 +715,7 @@ bool openScript(const char* file) {
     at = (at + 3) & ~3u;
     at += 8;
     const s32 frames = (s32)rd32(at + 4);
+    g.two = b[at + 12 + 1] != 0;  // kind of the second controller
     at += 12 + 8;
     u32 n = rd16(at);
     at = (at + 2 + n + 3) & ~3u;
@@ -670,8 +724,7 @@ bool openScript(const char* file) {
     n = rd32(at);
     at = (at + 4 + n + 3) & ~3u;
     s32 frame = -1, done = 0;
-    bool second = false;
-    Row now;
+    Row now1, now2;
     while (at + 8 <= size) {
         const CommandType type = (CommandType)rd16(at);
         u64 len = 0;
@@ -682,18 +735,19 @@ bool openScript(const char* file) {
         if (type == CommandType::FRAME) {
             const s32 f = (s32)rd32(at + 8);
             for (; done < f && done < cMaxRows; done++)
-                rows[done] = now;
+                rows[done] = now1, other[done] = now2;
             frame = f;
         } else if (type == CommandType::CONTROLLER) {
             const auto* c = (const CmdController*)q;
-            if (c->player == 0) {
+            if (c->player < 2) {
+                Row& now = c->player ? now2 : now1;
                 now.buttons = c->buttons[0] | c->buttons[1] << 8;
                 now.lx = (s16)c->stickL.x, now.ly = (s16)c->stickL.y, now.rx = (s16)c->stickR.x, now.ry = (s16)c->stickR.y;
-            } else if (c->buttons[0] || c->buttons[1] || c->stickL.x || c->stickL.y)
-                second = true;
+            }
         } else if (type == CommandType::MOTION) {
             const auto* m = (const CmdMotion*)q;
-            if (m->player == 0) {
+            if (m->player < 2) {
+                Row& now = m->player ? now2 : now1;
                 const u8 s = m->accel.x < -1 ? cLeft : m->accel.x > 1 ? cRight : m->gyro.x < -1 ? cUp : m->gyro.x > 1 ? cDown : cNone;
                 if (m->conId == 0 || m->conId == 2)
                     now.shake = s;
@@ -711,7 +765,7 @@ bool openScript(const char* file) {
         at += 8 + (u32)len;
     }
     for (; done < frames && done < cMaxRows; done++)
-        rows[done] = now;
+        rows[done] = now1, other[done] = now2;
     g.count = done;
     delete[] d.buffer;
     snprintf(g.name, sizeof(g.name), "%s", file);
@@ -729,7 +783,7 @@ bool openScript(const char* file) {
         snprintf(g.stage, sizeof(g.stage), "%s", getStageNameFromHakoniwa(tryGetHakoniwaSequence()).cstr());
     g.mode = Mode::Paused;
     replayTo(0);
-    say(second ? "%s: player 2 is left out" : "Opened %s", g.name);
+    say(g.two ? "Opened %s, two players" : "Opened %s", g.name);
     return true;
 }
 
@@ -739,6 +793,14 @@ struct ProjectHead {
     u32 extraUsed;
     char stage[64], entr[32];
 };
+static const char cTwo[8] = {'P', 'L', 'A', 'Y', 'E', 'R', '2', 0};
+static bool readSecond(nn::fs::FileHandle f, s64 size, const ProjectHead& h, Row* out) {  // false = a section for one player
+    const s64 at = sizeof(h) + sizeof(Row) * h.count + sizeof(Extra) * h.extraCount + h.extraUsed + sizeof(s32) * h.markCount;
+    char mark[8];
+    if (size < at + 8 + (s64)sizeof(Row) * h.count || nn::fs::ReadFile(f, at, mark, 8).IsFailure() || memcmp(mark, cTwo, 8))
+        return false;
+    return !h.count || nn::fs::ReadFile(f, at + 8, out, sizeof(Row) * h.count).IsSuccess();
+}
 void saveProject() {
     sead::FormatFixedSafeString<128> path("sd:/smo/tas/studio/%s.tas", g.name);
     static ProjectHead h;
@@ -752,7 +814,8 @@ void saveProject() {
     const struct {
         const void* at;
         size_t size;
-    } parts[] = {{&h, sizeof(h)}, {rows, sizeof(Row) * g.count}, {extras, sizeof(Extra) * g.extraCount}, {extraData, g.extraUsed}, {frames, sizeof(s32) * markCount}};
+    } parts[] = {{&h, sizeof(h)}, {g.who ? other : rows, sizeof(Row) * g.count}, {extras, sizeof(Extra) * g.extraCount}, {extraData, g.extraUsed}, {frames, sizeof(s32) * markCount},
+                 {cTwo, g.two ? sizeof(cTwo) : 0}, {g.who ? rows : other, g.two ? sizeof(Row) * g.count : 0}};
     if (FsHelper::isFileExist(path.cstr()))
         nn::fs::DeleteFile(path.cstr());
     nn::fs::FileHandle f;
@@ -774,16 +837,21 @@ bool projectRows(const char* path) {
         return false;
     s64 size = 0;
     nn::fs::GetFileSize(&size, f);
-    static Row in[cMaxRows];
+    static Row in[cMaxRows], in2[cMaxRows];
     const bool ok = size >= (s64)sizeof(h) && nn::fs::ReadFile(f, 0, &h, sizeof(h)).IsSuccess() && !memcmp(h.magic, "TASSTUD1", 8) && h.count >= 0 && h.count <= cMaxRows &&
                     size >= (s64)(sizeof(h) + sizeof(Row) * h.count) && (!h.count || nn::fs::ReadFile(f, sizeof(h), in, sizeof(Row) * h.count).IsSuccess());
+    const bool two = ok && g.two && readSecond(f, size, h, in2);
     nn::fs::CloseFile(f);
     if (!ok)
         return false;
+    if (g.who)
+        swapPlayers(), g.who = 0;
     s32 first = 0;
-    while (first < h.count && first < g.count && in[first] == rows[first])
+    while (first < h.count && first < g.count && in[first] == rows[first] && (!two || in2[first] == other[first]))
         first++;
     memcpy(rows, in, sizeof(Row) * h.count);
+    if (two)
+        memcpy(other, in2, sizeof(Row) * h.count);
     const bool same = first == h.count && first == g.count;
     g.count = h.count;
     if (!same)
@@ -828,6 +896,7 @@ bool openProject(const char* file) {
             nn::fs::ReadFile(f, pos, p.at, p.size);
             pos += p.size;
         }
+    g.two = readSecond(f, size, h, other);
     nn::fs::CloseFile(f);
     g.count = h.count, g.extraCount = h.extraCount, g.scenario = h.scenario, g.zero = h.zero, g.extraUsed = h.extraUsed;
     memcpy(g.stage, h.stage, sizeof(g.stage));
@@ -870,6 +939,10 @@ void saveTsv() {
         used += snprintf(buf + used, sizeof(buf) - used, fmt, a...);
     };
     put("$stage=%s\n$scen=%d\n$entr=%s\n", (const char*)g.stage, g.scenario, (const char*)g.entr);
+    if (g.two)
+        put("$is2P=true\n");
+    const Row *one = g.who ? other : rows, *two = g.who ? rows : other;
+    auto same = [&](s32 a, s32 b) { return one[a] == one[b] && (!g.two || two[a] == two[b]); };
     auto extraAt = [&](s32 f) {
         for (s32 i = 0; i < g.extraCount; i++)
             if (extras[i].frame == f)
@@ -891,20 +964,23 @@ void saveTsv() {
             }
         }
         s32 n = 1;
-        while (i + n < g.count && rows[i + n] == rows[i] && !extraAt(i + n))
+        while (i + n < g.count && same(i + n, i) && !extraAt(i + n))
             n++;
-        const Row& r = rows[i];
         put("%d", n);
-        for (s32 k = 0; k < 16; k++)
-            if (r.buttons >> k & 1)
-                put("\t%s", cButtonNames[k]);
-        if (r.lx || r.ly)
-            put("\tlsx(%d; %d)", r.lx, r.ly);
-        if (r.rx || r.ry)
-            put("\trsx(%d; %d)", r.rx, r.ry);
-        if (r.shake) {
-            const char d = "?udlr"[r.shake];
-            r.bothHands ? put("\tm-%c%c", d, d) : put("\tm-%c", d);
+        for (s32 player = 0; player < (g.two ? 2 : 1); player++) {  // player 2: a c in front of everything
+            const Row& r = player ? two[i] : one[i];
+            const char* c = player ? "c" : "";
+            for (s32 k = 0; k < 16; k++)
+                if (r.buttons >> k & 1)
+                    put("\t%s%s", c, cButtonNames[k]);
+            if (r.lx || r.ly)
+                put("\t%slsx(%d; %d)", c, r.lx, r.ly);
+            if (r.rx || r.ry)
+                put("\t%srsx(%d; %d)", c, r.rx, r.ry);
+            if (r.shake) {
+                const char d = "?udlr"[r.shake];
+                r.bothHands ? put("\t%sm-%c%c", c, d, d) : put("\t%sm-%c", c, d);
+            }
         }
         put("\n");
         i += n;
@@ -935,6 +1011,8 @@ void readOut(Readout* o) {
     }
     o->moved = moved;
     o->ground = rs::isPlayerOnGround(p);
+    if (o->ground && p->getPlayerCollision())
+        o->normal = rs::getCollidedGroundNormal(p->getPlayerCollision());
     if (p->mHackCap) {
         o->cap = al::getTrans(p->mHackCap);
         o->capOut = !p->mHackCap->mFlags->isModelHidden;
@@ -1110,7 +1188,7 @@ static void commandFile() {
         int i = 0, k = 0;
         float a = 0;
         sscanf(w + 5, "%d:%f:%d", &i, &a, &k);
-        i = i == 90 ? 6 : i >= 6 ? i + 1 : i;  // the tests count without the later added number 6
+        i = i == 90 ? 6 : i == 91 ? 12 : i >= 11 ? i + 2 : i >= 6 ? i + 1 : i;  // the tests count without the later added numbers 6 and 12
         movePut(i, a, k);
     } else if (!strncmp(w, "kind:", 5)) {  // kind:goal:row:look:from:to[:x:y:z:radius]
         int k, go, row, lk;
@@ -1169,13 +1247,34 @@ static void commandFile() {
     else if (!strncmp(w, "beside:", 7)) {  // for move:90: degrees beside his velocity, left = +; follow
         int f = 0;
         sscanf(w + 7, "%f:%d", &besideAngle, &f), besideFollow = f;
-    } else if (!strncmp(w, "cam:", 4)) {  // cam:x:y:z:yaw:pitch, cam:off
+    } else if (!strncmp(w, "player:", 7))
+        takePlayer(atoi(w + 7) - 1);
+    else if (!strncmp(w, "two:", 4))
+        setTwo(atoi(w + 4));
+    else if (!strncmp(w, "cam:", 4)) {  // cam:x:y:z:yaw:pitch, cam:off
         float x, y, z, a, b;
         if (sscanf(w + 4, "%f:%f:%f:%f:%f", &x, &y, &z, &a, &b) == 5)
             camPut(x, y, z, a, b);
         else
             camSet(false);
-    } else if (!strcmp(w, "actors"))
+    } else if (!strncmp(w, "follow:", 7)) {  // follow:text = the nearest one with it
+        s32 a[4];
+        const s32 n = actorFind(w + 7, false, a, 4);
+        if (n)
+            watchToggle(a[0]);
+        for (s32 i = 0; i < n; i++) {
+            ActorInfo o;
+            actorLook(a[i], &o);
+            snprintf(report + strlen(report), sizeof(report) - strlen(report), "%d %s %s %d %.1f %.1f %.1f far %.1f way %.2f | ", a[i], o.name, o.kind, o.there, o.pos.x, o.pos.y, o.pos.z, o.all, o.way);
+        }
+    } else if (!strcmp(w, "slope")) {
+        Readout o;
+        readOut(&o);
+        const f32 off = o.vel.x * o.normal.x + o.vel.y * o.normal.y + o.vel.z * o.normal.z;
+        snprintf(report, sizeof(report), "normal %.4f %.4f %.4f off %.4f", o.normal.x, o.normal.y, o.normal.z, off);
+    } else if (!strncmp(w, "quiet:", 6))
+        quietOn = atoi(w + 6);
+    else if (!strcmp(w, "actors"))
         actorReport(report, sizeof(report));
     else if (!strncmp(w, "ahead:", 6))
         aheadFrames = atoi(w + 6), askAhead();
@@ -1242,6 +1341,21 @@ void updateKeys() {
         step(1), sTapNext = g.mode == Mode::Paused ? sTapNext - 1 : 0;
     else if (sTapBack && (g.mode != Mode::Paused || (g.cur >= g.target && !g.back && !aheadBusy())))
         stepBack(), sTapBack = g.mode == Mode::Paused ? sTapBack - 1 : 0;
+    static s32 still = 0, stillAt = -1;  // long sounds would go on for ever while the game stands
+    if (g.mode != Mode::Paused || g.cur < g.target || g.cur != stillAt || aheadBusy())
+        still = 0, stillAt = g.cur;
+    else if (++still == 15 && !sCut[g.cur])
+        quiet();
+    static s32 most = 0;  // behind the end the other player has nothing
+    if (g.count < most)
+        memset(other + g.count, 0, sizeof(Row) * (most - g.count));
+    most = g.count;
+    if (g.two && !InputHelper::isModifierHold(nn::hid::KeyboardModifier::Control)) {
+        if (keyTap(K::D1))
+            takePlayer(0);
+        if (keyTap(K::D2))
+            takePlayer(1);
+    }
     if (keyTap(K::Slash))
         replayTo(g.cur);
     const bool ctrl = InputHelper::isModifierHold(nn::hid::KeyboardModifier::Control);

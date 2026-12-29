@@ -188,6 +188,7 @@ const Move moves[] = {
     {"Ground", "Turn the stick", "Only the turning, to have the spin ready", spinCharge, "Frames", 12, 1, 60},
     {"Air", "Jump", "B with the stick held", jump, "Hold B (frames)", 10, 1, 30},
     {"Air", "Long jump", "While running or rolling", longJump, "Hold ZL (frames)", 10, 1, 60},
+    {"Air", "Vector, 90 by itself", "In the air. Holds the stick 90 degrees beside his velocity, measured on the first of these frames. That turns him without losing speed", run, "Frames", 20, 1, 120, 0},
     {"Air", "Dive", "Pound and dive on the next frame", dive, "Hold the stick (frames)", 10, 0, 60},
     {"Air", "Throw, dive, bounce", "Throws Cappy ahead, dives onto him. Y is held so he waits", throwBounce, "Hold Y (frames)", 30, 20, 60},
     {"Cappy", "Up throw", "Both hands up", upThrow, nullptr, 0, 0, 0},
@@ -244,7 +245,7 @@ s32 movePut(s32 index, f32 angle, s32 count) {
     rowChanged(g.cur);
     g.source = Core::FromRow;
     besideOff(-1);
-    if (moves[index].stickFrom)
+    if (moves[index].stickFrom >= 0)
         sBeside = g.cur + moves[index].stickFrom, sBesideTo = g.cur + n - 1, sBesideBy = besideAngle, sBesideFollow = besideFollow;
     say("%s: %d frames", moves[index].name, n);
     return n;

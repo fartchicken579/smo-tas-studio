@@ -14,6 +14,9 @@
 #include "al/Library/Effect/EffectSystem.h"
 #include "al/Library/LiveActor/LiveActorKit.h"
 #include "al/Library/Memory/HeapUtil.h"
+#include "al/Library/Scene/Scene.h"
+#include "al/Library/Audio/System/AudioKeeperFunction.h"
+#include "game/System/GameSystem.h"
 
 #include <arm_neon.h>
 #include <cstdio>
@@ -30,6 +33,13 @@ class Queue;
 typedef void (*QueueFinishFunc)(Queue*);
 extern QueueFinishFunc pfncpp_nvnQueueFinish;
 }  // namespace nvn
+
+namespace alsd {
+class AudioPlayerMulti {
+public:
+    void stopAll(int fade);
+};
+}  // namespace alsd
 
 namespace studio {
 
@@ -208,6 +218,17 @@ void snapClear() {  // the stage goes away
 
 // Waits until nobody writes any more: the pages that usually change are looked at twice. The game's helper threads go on after an update, for how long depends on the PC.
 static u64 sSeen[cMaxPages];
+bool quietOn = true;
+// The sounds themselves are not in the stage's memory: after going back nobody knew them any more, and long ones (Cappy) ran on, one more every time (soundtest.py: 90 -> 1100).
+// alSeFunction::stopAllSe only stops those the stage still knows, so this goes to the player for sound effects itself (alsd::AudioPlayerMulti::stopAll, 0xa4094c). Music has its own player.
+void quiet() {
+    const GameSystem* sys = GameSystemFunction::getGameSystem();
+    if (!quietOn || !sys || !sys->mAudioSystem)
+        return;
+    auto* se = alAudioSystemFunction::getSeadAudioPlayerForSe(sys->mAudioSystem);
+    if (se && se != alAudioSystemFunction::getSeadAudioPlayerForBgm(sys->mAudioSystem))
+        ((alsd::AudioPlayerMulti*)se)->stopAll(0);
+}
 static s32 sRounds = 0, sRestless = 0, sMostRounds = 0;
 static s32 sNoisyNum = 0;
 void echoHeaps(sead::Heap* heap, void (*found)(u64 from, u64 to));
@@ -533,7 +554,7 @@ bool snapHas(s32 frame) {
 
 static void padAt(s32 frame) {
     if (sead::ControllerMgr::instance()->getController(al::getPlayerControllerPort(0)) && frame > 0)
-        restorePad(rows[frame - 1]);
+        restorePad(frame - 1);
 }
 
 // who has a texture borrowed (agl::utl::DynamicTextureAllocator: contexts of 0x1d0 at +0xa58, their number at +0xa50, used = bit 0 of +0x191, name at +0x1ac)
@@ -549,6 +570,7 @@ static s32 lenderFree() {  // free pieces in the first pool: more and more of th
 bool snapLoad(s32 frame) {  // back to the state in front of row (frame)
     if (!snapHas(frame))
         return false;
+    quiet();
     settle(true);
     const u64 t0 = tick();
     sColdAt = 0;
@@ -584,6 +606,7 @@ bool markLoad(s32 index) {
     Mark& m = marks[index];
     if (!m.ready || !sceneOk() || al::getSceneHeap() != sHeap || !sBasisOk)
         return false;
+    quiet();
     settle(true);
     const u64 t0 = tick();
     u32 k = 0;  // the pages of a savestate are in order

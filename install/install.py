@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Installs TAS Studio into Eden on Linux. Started by install.sh and uninstall.sh. Needs nothing but Python 3.
+"""Installs TAS Studio into Eden on Linux and macOS. Started by install.sh and uninstall.sh. Needs nothing but Python 3.
 usage: install.py [--eden FOLDER] [--version normal|light] [--yes] [--remove]
 FOLDER = the 'user' folder of a portable Eden, or the folder it is in. Without it the usual places are looked through."""
-import argparse, json, os, re, shutil, sys
+import argparse, json, os, re, shutil, subprocess, sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -81,6 +81,9 @@ def places(given):
 
 
 def running():
+    if sys.platform == 'darwin':
+        names = subprocess.run(['ps', '-axco', 'comm'], capture_output=True, text=True).stdout.split('\n')
+        return any(n.strip().lower().startswith('eden') for n in names)
     for p in Path('/proc').glob('[0-9]*/comm'):
         try:
             if p.read_text().strip().lower().startswith('eden'):
@@ -92,8 +95,10 @@ def running():
 
 def memory():  # GB
     try:
+        if sys.platform == 'darwin':
+            return round(int(subprocess.run(['sysctl', '-n', 'hw.memsize'], capture_output=True, text=True).stdout) / 1024 ** 3)
         return round(int(re.search(r'MemTotal:\s*(\d+)', Path('/proc/meminfo').read_text()).group(1)) / 1024 / 1024)
-    except (OSError, AttributeError):
+    except (OSError, AttributeError, ValueError):
         return 0
 
 
@@ -204,7 +209,8 @@ def main():
     else:
         shutil.copyfile(ini, ini.with_name(ini.name + '.before-tas-studio'))
     keys = 'Shortcuts\\Main%20Window\\{}\\KeySeq'
-    wanted = [(ini, 'Controls', 'keyboard_enabled', 'true'), (ini, 'Controls', 'mouse_enabled', 'true')]
+    wanted = [(ini, 'Controls', 'keyboard_enabled', 'true'), (ini, 'Controls', 'mouse_enabled', 'true'),
+              (ini, 'Controls', 'player_1_connected', 'true')]  # the second controller, for two player TASes (Eden counts from 0)
     wanted += [(ini, 'UI', keys.format(k), '') for k in ('Toggle%20Turbo%20Speed', 'Direct%20Connect%20to%20Room', 'Toggle%20Performance%20Overlay')]
     wanted = [w for f, s, k, v in wanted for w in ((f, s, k, v), (f, s, k + '\\default', 'false'))]
     wanted += [(game, 'Core', 'memory_layout_mode', '1' if version == 'light' else '2'),  # 6 or 8 GB for the game, only for Super Mario Odyssey

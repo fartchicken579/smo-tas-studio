@@ -238,6 +238,17 @@ static void drawPad(ImVec2 p) {
         text(p.x + 16, p.y + 10, 16, cAmber, s);
     } else
         text(p.x + 16, p.y + 10, 16, cText, "Next frame");
+    if (g.two && !typing())
+        for (s32 i = 0; i < 2; i++) {
+            const ImVec2 a{p.x + 116 + i * 40, p.y + 8}, b{a.x + 36, a.y + 20};
+            const bool on = g.who == i, hot = ready() && over(a, b);
+            dl()->AddRectFilled(a, b, on ? cAmber : cOff, 6);
+            if (hot)
+                dl()->AddRect(a, b, cText, 6);
+            textMid((a.x + b.x) / 2, (a.y + b.y) / 2, 13, on ? cInk2 : cText, i ? "P2" : "P1");
+            if (hot && ImGui::GetIO().MouseClicked[0])
+                takePlayer(i);
+        }
     textRight(p.x + size.x - 16, p.y + 11, 14, typing() || g.source == Core::FromRow ? cDim : cAmber, typing() ? "Enter, Tab, Esc" : from[g.source]);
     const f32 x = p.x, y = p.y + 30;
     padButton({x + 62, y + 20}, 11, "ZL", cSTAS_ZL, 14);
@@ -280,10 +291,56 @@ static void drawPad(ImVec2 p) {
 
 // ---- numbers
 
+// degrees: 0 = +x, 90 = -z in the world (as the stick with /absStick); on the stick 90 = up
+static f32 cameraAngle() {
+    al::Scene* scene = tryGetScene();
+    if (!scene)
+        return 90;
+    const sead::LookAtCamera& c = al::getLookAtCamera(scene, 0);
+    return atan2f(-(c.mAt.z - c.mPos.z), c.mAt.x - c.mPos.x) * 57.29578f;
+}
+static f32 turn(f32 a) {
+    while (a > 180)
+        a -= 360;
+    while (a <= -180)
+        a += 360;
+    return a;
+}
+f32 stickOf(f32 world) {
+    return turn(STAS::instance()->mIsUseAbsJoystick ? world : world - cameraAngle() + 90);
+}
+static f32 worldOf(f32 stick) {
+    return turn(STAS::instance()->mIsUseAbsJoystick ? stick : stick + cameraAngle() - 90);
+}
+struct Ways {
+    bool ok;
+    f32 way, face, speed;
+};
+static Ways ways() {
+    Readout r;
+    readOut(&r);
+    const f32 v = hypotf(r.vel.x, r.vel.z), yaw = r.yaw * 0.01745329f;
+    const f32 face = atan2f(-cosf(yaw), sinf(yaw)) * 57.29578f;
+    return {r.ok, v < 2 ? face : atan2f(-r.vel.z, r.vel.x) * 57.29578f, face, v};  // standing: the way he faces
+}
+
+// the numbers in the panel, each can be switched on and off in Numbers
+enum Num { cDoing, cAnim, cSpeed, cSeen, cSlope, cPosX, cPosY, cPosZ, cWay, cFacing, cBetween, cCapPos, cCapFar, cNums };
+static const char* const cNumNames[cNums] = {"Doing", "Animation", "Speed flat / up", "Moved", "Along slope", "X", "Y", "Z", "Velocity angle", "Facing", "Between them", "Cappy", "Cappy away"};
+static const char* const cNumInfo[cNums] = {"State of Mario", "Name of the animation", "The velocity the game stores", "What he really moved in the last frame, flat and up", "The velocity along the ground he is on, and away from it", "", "", "", "Way of his velocity, 0 = +x, 90 = -z (as the stick with absStick)", "The way he looks", "Angle between velocity and facing", "Where Cappy is", "How far Cappy is from Mario"};
+static bool sNums[cNums] = {true, false, true, false, false, true, true, true, false, true, false, true, false};
+static s32 sFromActor = -1;  // the watched ones are measured from Mario, or from one of them
+
+static f32 infoHeight() {
+    s32 n = 0;
+    for (bool on : sNums)
+        n += on;
+    return 67 + 21.f * (n + (refTo >= 0) + watchedNum * 3);
+}
 static void drawInfo(ImVec2 p) {
     Readout r;
     readOut(&r);
-    const ImVec2 size{300, refTo >= 0 ? 235.f : 214.f};
+    const ImVec2 size{300, infoHeight()};
     panel(p, {p.x + size.x, p.y + size.y});
     if (!r.ok) {
         textMid(p.x + size.x / 2, p.y + size.y / 2, 16, cDim, "Loading");
@@ -300,30 +357,75 @@ static void drawInfo(ImVec2 p) {
         textRight(p.x + size.x - 16, y, 15, cText, value);
         y += 21;
     };
-    snprintf(s, sizeof(s), "%s %s", r.state[0] ? r.state : "cutscene", r.nerve);
-    line("Doing", s);
-    snprintf(s, sizeof(s), "%.2f / %.2f", sqrtf(r.vel.x * r.vel.x + r.vel.z * r.vel.z), r.vel.y);
-    line("Speed flat / up", s);
-    snprintf(s, sizeof(s), "%.1f", r.pos.x);
-    line("X", s);
-    snprintf(s, sizeof(s), "%.1f", r.pos.y);
-    line("Y", s);
-    snprintf(s, sizeof(s), "%.1f", r.pos.z);
-    line("Z", s);
-    snprintf(s, sizeof(s), "%.2f\xC2\xB0", r.yaw);
-    line("Facing", s);
-    if (r.capOut)
-        snprintf(s, sizeof(s), "%.0f  %.0f  %.0f", r.cap.x, r.cap.y, r.cap.z);
-    line("Cappy", r.capOut ? s : "on his head");
-    if (f32 ahead, away; refTo >= 0 && versionGain(g.cur, &ahead, &away)) {
+    const Ways w = ways();
+    for (s32 i = 0; i < cNums; i++) {
+        if (!sNums[i])
+            continue;
+        snprintf(s, sizeof(s), "-");
+        switch (i) {
+        case cDoing: snprintf(s, sizeof(s), "%s %s", r.state[0] ? r.state : "cutscene", r.nerve); break;
+        case cAnim: snprintf(s, sizeof(s), "%s", r.anim); break;
+        case cSpeed: snprintf(s, sizeof(s), "%.3f / %.3f", hypotf(r.vel.x, r.vel.z), r.vel.y); break;
+        case cSeen:
+            if (g.cur > 0 && trackTo >= g.cur && !track[g.cur - 1].cut) {
+                const sead::Vector3f d = track[g.cur].pos - track[g.cur - 1].pos;
+                snprintf(s, sizeof(s), "%.3f / %.3f", hypotf(d.x, d.z), d.y);
+            }
+            break;
+        case cSlope:
+            if (r.ground) {
+                const f32 off = r.vel.x * r.normal.x + r.vel.y * r.normal.y + r.vel.z * r.normal.z;
+                const sead::Vector3f a = r.vel - r.normal * off;
+                snprintf(s, sizeof(s), "%.3f / %.3f", sqrtf(a.x * a.x + a.y * a.y + a.z * a.z), off);
+            }
+            break;
+        case cPosX: snprintf(s, sizeof(s), "%.3f", r.pos.x); break;
+        case cPosY: snprintf(s, sizeof(s), "%.3f", r.pos.y); break;
+        case cPosZ: snprintf(s, sizeof(s), "%.3f", r.pos.z); break;
+        case cWay: snprintf(s, sizeof(s), "%.2f\xC2\xB0", w.way); break;
+        case cFacing: snprintf(s, sizeof(s), "%.2f\xC2\xB0", r.yaw); break;
+        case cBetween: snprintf(s, sizeof(s), "%.2f\xC2\xB0", fabsf(turn(w.way - w.face))); break;
+        case cCapPos:
+            if (r.capOut)
+                snprintf(s, sizeof(s), "%.0f  %.0f  %.0f", r.cap.x, r.cap.y, r.cap.z);
+            else
+                snprintf(s, sizeof(s), "on his head");
+            break;
+        case cCapFar:
+            if (r.capOut)
+                snprintf(s, sizeof(s), "%.1f / %.1f", hypotf(r.cap.x - r.pos.x, r.cap.z - r.pos.z), r.cap.y - r.pos.y);
+            break;
+        }
+        line(cNumNames[i], s);
+    }
+    if (f32 ahead, away; refTo >= 0) {
         const char* n = strrchr(refName, '~');
-        char w[32];
-        snprintf(w, sizeof(w), "Against %.12s", n ? n + 1 : refName);
-        if (away < 300)
+        char v[32];
+        snprintf(v, sizeof(v), "Against %.12s", n ? n + 1 : refName);
+        if (!versionGain(g.cur, &ahead, &away))
+            snprintf(s, sizeof(s), "-");
+        else if (away < 300)
             snprintf(s, sizeof(s), "%.1f frames %s", fabsf(ahead), ahead >= 0 ? "ahead" : "behind");
         else
             snprintf(s, sizeof(s), "on another way");
-        line(w, s);
+        line(v, s);
+    }
+    ActorInfo from;
+    sead::Vector3f origin = r.pos;
+    if (watchLook(sFromActor, &from))
+        origin = from.pos;
+    for (s32 i = 0; i < watchedNum; i++) {
+        ActorInfo a;
+        const bool ok = watchLook(i, &a);
+        text(p.x + 16, y, 15, cAmber, ok ? a.name : watched[i].kind);
+        textRight(p.x + size.x - 16, y, 15, cDim, !ok ? "not here" : !a.there ? "not there yet" : a.hidden ? "off screen" : "");
+        y += 21;
+        const sead::Vector3f d = a.pos - origin;
+        snprintf(s, sizeof(s), "%.1f  %.1f  %.1f", hypotf(d.x, d.z), d.y, sqrtf(d.x * d.x + d.y * d.y + d.z * d.z));
+        line(" flat up all", ok ? s : "-");
+        const f32 way = atan2f(-d.z, d.x) * 57.29578f;
+        snprintf(s, sizeof(s), "%.2f\xC2\xB0 / %.2f\xC2\xB0", way, stickOf(way));
+        line(" way / stick", ok ? s : "-");
     }
 }
 
@@ -429,6 +531,8 @@ static void drawTimeline(ImVec2 a, ImVec2 b) {
             const ImVec2 p{x + 1, lanesY + l * cLaneH}, q{x + cCell - 2, p.y + cLaneH - 2};
             const bool on = show && (r.buttons & cLanes[l].bits), hot = ready() && show && over(p, {q.x + 1, q.y + 2});
             dl()->AddRectFilled(p, q, on ? fade(cTeal, k) : fade(cOff, show ? .35f : .12f), 2);
+            if (g.two && has && other[f].buttons & cLanes[l].bits)  // the other player: a small mark
+                dl()->AddRectFilled({p.x + 5, p.y + 3}, {q.x - 5, q.y - 3}, fade(cCoral, k), 1);
             if (hot) {
                 dl()->AddRect(p, q, cText, 2);
                 if (io.MouseClicked[0]) {
@@ -504,38 +608,6 @@ static bool bigButton(const char* label, const char* info) {
     return hit;
 }
 
-// degrees: 0 = +x, 90 = -z in the world (as the stick with /absStick); on the stick 90 = up
-static f32 cameraAngle() {
-    al::Scene* scene = tryGetScene();
-    if (!scene)
-        return 90;
-    const sead::LookAtCamera& c = al::getLookAtCamera(scene, 0);
-    return atan2f(-(c.mAt.z - c.mPos.z), c.mAt.x - c.mPos.x) * 57.29578f;
-}
-static f32 turn(f32 a) {
-    while (a > 180)
-        a -= 360;
-    while (a <= -180)
-        a += 360;
-    return a;
-}
-f32 stickOf(f32 world) {
-    return turn(STAS::instance()->mIsUseAbsJoystick ? world : world - cameraAngle() + 90);
-}
-static f32 worldOf(f32 stick) {
-    return turn(STAS::instance()->mIsUseAbsJoystick ? stick : stick + cameraAngle() - 90);
-}
-struct Ways {
-    bool ok;
-    f32 way, face, speed;
-};
-static Ways ways() {
-    Readout r;
-    readOut(&r);
-    const f32 v = hypotf(r.vel.x, r.vel.z), yaw = r.yaw * 0.01745329f;
-    const f32 face = atan2f(-cosf(yaw), sinf(yaw)) * 57.29578f;
-    return {r.ok, v < 2 ? face : atan2f(-r.vel.z, r.vel.x) * 57.29578f, face, v};  // standing: the way he faces
-}
 
 static void heading(const char* s) {
     ImGui::Dummy({0, 4});
@@ -561,6 +633,10 @@ static void pageSection() {
         g.count = g.cur, g.dirty = true, g.pending = Row();
         sMenu = false;
     }
+    if (bool two = g.two; ImGui::Checkbox("Two players (loads the section again)", &two))
+        setTwo(two), sMenu = false;
+    if (g.two)
+        hintText("Keys 1 and 2, or P1 and P2 on the controller picture, choose whose inputs you set. The other player's buttons are small red marks in the timeline.");
     if (bigButton("Start the clock here", "The time at the top counts from this frame"))
         g.zero = g.cur, sMenu = false;
     if (bigButton("Save now", "It also saves by itself when you stop"))
@@ -642,7 +718,7 @@ static void pageMoves() {
         ImGui::TextUnformatted(m.countName);
         ImGui::SliderInt("##count", &count[pick], m.least, m.most);
     }
-    if (m.stickFrom) {  // worked out frame by frame
+    if (m.stickFrom >= 0) {  // worked out frame by frame
         static f32 beside = 90;
         static bool right = false;
         ImGui::TextUnformatted("Stick");
@@ -652,7 +728,7 @@ static void pageMoves() {
         if (ImGui::RadioButton("Right", right))
             right = true;
         ImGui::SliderFloat("##beside", &beside, 0, 180, "%.2f degrees beside it");
-        ImGui::Checkbox("Keep following his velocity while he slides", &besideFollow);
+        ImGui::Checkbox("Measure it again on every frame", &besideFollow);
         besideAngle = right ? -beside : beside;
         ImGui::Text("His velocity now %.2f, stick %.2f", w.way, stickOf(w.way + besideAngle));
         ImGui::PopItemWidth();
@@ -666,7 +742,7 @@ static void pageMoves() {
         if (ImGui::Button("Undo", {90, 40}))
             undo();
         ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + 370);
-        hintText("The angle is taken from his velocity on the very frame of the cancel, and written into the frames as a normal stick.");
+        hintText("The angle is taken from his velocity on the very frame it is needed, and written into the frames as a normal stick. In the air, measuring on every frame costs speed.");
         ImGui::PopTextWrapPos();
         ImGui::EndGroup();
         return;
@@ -957,6 +1033,8 @@ static void pageView() {
     if (bool on = camOn(); ImGui::Checkbox("Free camera while paused (F)", &on))
         camSet(on);
     ImGui::TextColored(ImColor(cDim), "Only the picture moves. The game still uses its own camera, so things off its screen can be missing.");
+    heading("Sound");
+    ImGui::Checkbox("Stop sound effects when going back and while the game stands", &quietOn);
     heading("Drawn in the world");
     ImGui::Checkbox("Path", &showPath);
     ImGui::SameLine(200);
@@ -990,6 +1068,61 @@ static void pageView() {
         snapClear();
 }
 
+static void pageNumbers() {
+    heading("Shown in the panel");
+    for (s32 i = 0; i < cNums; i++) {
+        ImGui::Checkbox(cNumNames[i], &sNums[i]);
+        ImGui::SetItemTooltip("%s", cNumInfo[i]);
+        if (i % 3 != 2 && i + 1 < cNums)
+            ImGui::SameLine(190.f * (i % 3 + 1));
+    }
+    heading("Objects to follow (up to 6)");
+    static char find[40] = "";
+    static bool there = false;
+    static s32 found[40], num = -1, at = -1;
+    ImGui::PushItemWidth(260);
+    bool again = ImGui::InputTextWithHint("##find", "Name (moon = Shine)", find, sizeof(find));
+    ImGui::PopItemWidth();
+    ImGui::SameLine();
+    again |= ImGui::Checkbox("Only what is there now", &there);
+    if (again || num < 0 || at != g.cur)
+        num = actorFind(find, there, found, 40), at = g.cur;
+    if (watchedNum) {
+        static const char* from[cMaxWatched + 1];
+        static char names[cMaxWatched][64];
+        from[0] = "Mario";
+        for (s32 i = 0; i < watchedNum; i++) {
+            ActorInfo a;
+            snprintf(names[i], sizeof(names[i]), "%s", watchLook(i, &a) ? a.name : watched[i].kind);
+            from[i + 1] = names[i];
+        }
+        s32 pick = sFromActor + 1;
+        if (pick > watchedNum)
+            pick = 0;
+        ImGui::PushItemWidth(260);
+        ImGui::Combo("Distances and angles from", &pick, from, watchedNum + 1);
+        ImGui::PopItemWidth();
+        sFromActor = pick - 1;
+    }
+    ImGui::TextColored(ImColor(cDim), "%d objects, nearest first. Click one to follow it", actorNum());
+    ImGui::BeginChild("actors", {0, 0}, ImGuiChildFlags_None);
+    for (s32 i = 0; i < num; i++) {
+        ActorInfo a;
+        if (!actorLook(found[i], &a))
+            continue;
+        bool on = false;
+        for (s32 k = 0; k < watchedNum; k++)
+            on |= watched[k].index == found[i];
+        ImGui::PushID(found[i]);
+        char s[160];
+        snprintf(s, sizeof(s), "%-22.22s %-22.22s %8.0f %s", a.name, a.kind, a.all, a.there ? "" : "not there");
+        if (ImGui::Selectable(s, on, 0, {0, 20}))
+            watchToggle(found[i]);
+        ImGui::PopID();
+    }
+    ImGui::EndChild();
+}
+
 static void pageKeys() {
     static const char* const keys[][2] = {{".", "One frame forward. Hold it to keep going"},
                                           {",", "One frame back"},
@@ -998,6 +1131,7 @@ static void pageKeys() {
                                           {"R", "Record live from the controller, or stop"},
                                           {"T", "Look ahead: shows where the next frames lead"},
                                           {"M", "Savestate on this frame, or take it away"},
+                                          {"1  2", "With two players: set player 1 or player 2"},
                                           {"F", "Free camera while paused. Hold the right mouse button to look around"},
                                           {"W A S D  Q E", "Move it, down and up. Shift: faster, wheel: speed"},
                                           {"[  ]", "To the savestate before, or after"},
@@ -1052,9 +1186,9 @@ static void drawMenu(ImVec2 screen) {
         static const struct {
             const char* name;
             void (*page)();
-        } pages[] = {{"Section", pageSection}, {"Open", pageOpen}, {"Moves", pageMoves}, {"Quickturn roll", pageRoll}, {"Best try", pageFind}, {"Versions", pageVersions}, {"View", pageView}, {"Keys", pageKeys}};
+        } pages[] = {{"Section", pageSection}, {"Open", pageOpen}, {"Moves", pageMoves}, {"Quickturn roll", pageRoll}, {"Best try", pageFind}, {"Versions", pageVersions}, {"Numbers", pageNumbers}, {"View", pageView}, {"Keys", pageKeys}};
         ImGui::BeginGroup();
-        for (s32 i = 0; i < 8; i++)
+        for (s32 i = 0; i < 9; i++)
             if (ImGui::Selectable(pages[i].name, sPage == i, 0, {140, 30})) {
                 sPage = i;
                 if (i == 1)
@@ -1095,7 +1229,7 @@ void draw() {
         if (sShowPad && !sMenu)
             drawPad({10, bottom - 262});
         if (sShowInfo && !sMenu)
-            drawInfo({screen.x - 310, bottom - (refTo >= 0 ? 235 : 214)});
+            drawInfo({screen.x - 310, fmaxf(bottom - infoHeight(), 44)});
     } else if (hint()) {
         dl()->AddRectFilled({10, 10}, {250, 40}, cInk, 8);
         text(22, 17, 15, cText, "Tab opens the TAS menu");

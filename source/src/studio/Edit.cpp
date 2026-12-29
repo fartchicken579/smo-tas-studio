@@ -7,12 +7,14 @@ namespace studio {
 // History: whole copies of the rows, the oldest go first when the store is full.
 struct Past {
     s32 count, at;  // in rows of the store
+    bool two;       // player 2 behind player 1
+    s32 size() const { return two ? count * 2 : count; }
 };
 struct PastExtras {
     Extra e[128];
     s32 num;
 };
-static constexpr s32 cStore = 170000, cPasts = 64;
+static constexpr s32 cStore = 300000, cPasts = 64;
 static Row sStore[cStore];
 static Past sPast[cPasts];
 static PastExtras sPastExtras[cPasts];
@@ -22,20 +24,23 @@ static s32 sClipNum = 0;
 s32 selectFrom = -1, selectTo = -1;
 
 static bool keep(s32 index) {
-    s32 at = index ? sPast[index - 1].at + sPast[index - 1].count : 0;
-    while (index && (at + g.count > cStore || index >= cPasts)) {  // drop the oldest
-        const s32 gone = sPast[0].count;
+    s32 at = index ? sPast[index - 1].at + sPast[index - 1].size() : 0;
+    const s32 all = g.two ? g.count * 2 : g.count;
+    while (index && (at + all > cStore || index >= cPasts)) {  // drop the oldest
+        const s32 gone = sPast[0].size();
         memmove(sStore, sStore + gone, sizeof(Row) * (at - gone));
         for (s32 i = 1; i < index; i++)
-            sPast[i - 1] = {sPast[i].count, sPast[i].at - gone}, sPastExtras[i - 1] = sPastExtras[i];
+            sPast[i - 1] = {sPast[i].count, sPast[i].at - gone, sPast[i].two}, sPastExtras[i - 1] = sPastExtras[i];
         index--;
         sNow--;
         at -= gone;
     }
-    if (at + g.count > cStore)
+    if (at + all > cStore)
         return false;
-    memcpy(sStore + at, rows, sizeof(Row) * g.count);
-    sPast[index] = {g.count, at};
+    memcpy(sStore + at, g.who ? other : rows, sizeof(Row) * g.count);
+    if (g.two)
+        memcpy(sStore + at + g.count, g.who ? rows : other, sizeof(Row) * g.count);
+    sPast[index] = {g.count, at, g.two};
     memcpy(sPastExtras[index].e, extras, sizeof(extras));
     sPastExtras[index].num = g.extraCount;
     sNum = index + 1;
@@ -51,13 +56,22 @@ void remember() {
 
 static void take(s32 index) {
     const Past& p = sPast[index];
+    const Row *mine = sStore + p.at, *his = p.two ? sStore + p.at + p.count : nullptr;
+    if (g.who && his) {
+        const Row* x = mine;
+        mine = his, his = x;
+    } else if (g.who)
+        his = mine, mine = nullptr;
     s32 first = -1;
     for (s32 i = 0; i < p.count || i < g.count; i++)
-        if (i >= p.count || i >= g.count || !(sStore[p.at + i] == rows[i])) {
+        if (i >= p.count || i >= g.count || (mine && !(mine[i] == rows[i])) || (his && !(his[i] == other[i]))) {
             first = i;
             break;
         }
-    memcpy(rows, sStore + p.at, sizeof(Row) * p.count);
+    if (mine)
+        memcpy(rows, mine, sizeof(Row) * p.count);
+    if (his)
+        memcpy(other, his, sizeof(Row) * p.count);
     g.count = p.count;
     memcpy(extras, sPastExtras[index].e, sizeof(extras));
     g.extraCount = sPastExtras[index].num;
@@ -123,6 +137,8 @@ static void open(s32 at, s32 n) {
     if (g.count + n > cMaxRows)
         n = cMaxRows - g.count;
     memmove(rows + at + n, rows + at, sizeof(Row) * (g.count - at));
+    memmove(other + at + n, other + at, sizeof(Row) * (g.count - at));  // both players stay together
+    memset(other + at, 0, sizeof(Row) * n);
     g.count += n;
     moveExtras(at, n);
 }
@@ -163,6 +179,8 @@ void deleteRows(s32 from, s32 to) {
         to = g.count - 1;
     const s32 n = to - from + 1;
     memmove(rows + from, rows + to + 1, sizeof(Row) * (g.count - to - 1));
+    memmove(other + from, other + to + 1, sizeof(Row) * (g.count - to - 1));
+    memset(other + g.count - n, 0, sizeof(Row) * n);
     g.count -= n;
     s32 k = 0;
     for (s32 i = 0; i < g.extraCount; i++) {
