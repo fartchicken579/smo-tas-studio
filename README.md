@@ -137,6 +137,7 @@ It saves by itself two seconds after you stop.
 | `M` | savestate on this frame, or remove it |
 | `[` `]` | to the savestate before, or after |
 | `F` | free camera while paused |
+| `L` | line from Mario where he faces, or take it away. Shows how far he is off it |
 | `1` `2` | with two players: set the inputs of player 1 or player 2 |
 | `Tab` | menu |
 | `Ctrl Z`, `Ctrl Y` | undo, redo |
@@ -199,6 +200,7 @@ If the script has a mistake, the helper says so and the game keeps the last good
 
 - **Two players**: Tab, Section, *Two players*. Then set Mario's and Cappy's inputs one after the other. Two player scripts open and save like all others.
 - **Numbers**: choose what the panel shows, such as what Mario really moved, his velocity along the slope, or the angle between his velocity and facing. You can also follow up to 6 objects, for example a moon that has not appeared yet, and see how far away they are and which stick angle points at them.
+- **Line to stay on** (`L`): draws a line from Mario in the direction he faces, or along his velocity, or at an angle you type. The panel shows how far he is off it, left or right, and how fast he moves along it and away from it. Good for vectoring while staying on one path.
 - **Look ahead** (`T`): runs the real game ahead, draws the path and goes back. It is not an estimate.
 - **Best try**: tries many stick angles, timings or button lengths in the real game and keeps the best one. You choose what counts: farthest, fastest, highest, lowest, closest to a point, lands first, or gets there first.
 - **Quickturn roll**: works out speed and direction after a quickturn roll.

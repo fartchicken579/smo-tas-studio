@@ -325,6 +325,22 @@ static Ways ways() {
     return {r.ok, v < 2 ? face : atan2f(-r.vel.z, r.vel.x) * 57.29578f, face, v};  // standing: the way he faces
 }
 
+Axis axis;
+void axisOf(const sead::Vector3f& v, f32* along, f32* right) {
+    const f32 a = axis.way * 0.01745329f, c = cosf(a), s = sinf(a);
+    *along = v.x * c - v.z * s;
+    *right = v.x * s + v.z * c;
+}
+void axisSet(s32 how) {
+    Readout r;
+    readOut(&r);
+    const Ways w = ways();
+    if (!r.ok)
+        return;
+    axis = {true, r.pos, how ? w.way : w.face};
+    say(how ? "Line set along his velocity, %.2f degrees" : "Line set where he faces, %.2f degrees", axis.way);
+}
+
 // the numbers in the panel, each can be switched on and off in Numbers
 enum Num { cDoing, cAnim, cSpeed, cSeen, cSlope, cPosX, cPosY, cPosZ, cWay, cFacing, cBetween, cCapPos, cCapFar, cNums };
 static const char* const cNumNames[cNums] = {"Doing", "Animation", "Speed flat / up", "Moved", "Along slope", "X", "Y", "Z", "Velocity angle", "Facing", "Between them", "Cappy", "Cappy away"};
@@ -336,7 +352,7 @@ static f32 infoHeight() {
     s32 n = 0;
     for (bool on : sNums)
         n += on;
-    return 67 + 21.f * (n + (refTo >= 0) + watchedNum * 3);
+    return 67 + 21.f * (n + (refTo >= 0) + watchedNum * 3 + (axis.on ? 3 : 0));
 }
 static void drawInfo(ImVec2 p) {
     Readout r;
@@ -410,6 +426,19 @@ static void drawInfo(ImVec2 p) {
         else
             snprintf(s, sizeof(s), "on another way");
         line(v, s);
+    }
+    if (axis.on) {
+        f32 along, right;
+        axisOf(r.pos - axis.pos, &along, &right);
+        snprintf(s, sizeof(s), "%.3f %s", fabsf(right), fabsf(right) < .0005f ? "" : right > 0 ? "right" : "left");
+        text(p.x + 16, y, 15, cAmber, "Off the line");
+        textRight(p.x + size.x - 16, y, 15, cAmber, s);
+        y += 21;
+        snprintf(s, sizeof(s), "%.3f", along);
+        line("Along it", s);
+        axisOf(r.vel, &along, &right);
+        snprintf(s, sizeof(s), "%.3f / %.3f %s", along, fabsf(right), fabsf(right) < .0005f ? "" : right > 0 ? "right" : "left");
+        line("Speed on / off", s);
     }
     ActorInfo from;
     sead::Vector3f origin = r.pos;
@@ -1120,6 +1149,20 @@ static void pageNumbers() {
         if (i % 3 != 2 && i + 1 < cNums)
             ImGui::SameLine(190.f * (i % 3 + 1));
     }
+    heading("Line to stay on");
+    if (ImGui::Button("His facing (L)", {190, 30}))
+        axisSet(0);
+    ImGui::SameLine();
+    if (ImGui::Button("His velocity", {190, 30}))
+        axisSet(1);
+    if (axis.on) {
+        ImGui::SameLine();
+        if (ImGui::Button("Remove", {90, 30}))
+            axis.on = false;
+        ImGui::PushItemWidth(190);
+        ImGui::InputFloat("Angle of the line (0 = +x, 90 = -z)", &axis.way, 0, 0, "%.4f");
+        ImGui::PopItemWidth();
+    }
     heading("Objects to follow (up to 6)");
     static char find[40] = "";
     static bool there = false;
@@ -1175,6 +1218,7 @@ static void pageKeys() {
                                           {"R", "Record live from the controller, or stop"},
                                           {"T", "Look ahead: shows where the next frames lead"},
                                           {"M", "Savestate on this frame, or take it away"},
+                                          {"L", "Line from Mario where he faces, or take it away: shows how far he is off it"},
                                           {"1  2", "With two players: set player 1 or player 2"},
                                           {"F", "Free camera while paused. Hold the right mouse button to look around"},
                                           {"W A S D  Q E", "Move it, down and up. Shift: faster, wheel: speed"},

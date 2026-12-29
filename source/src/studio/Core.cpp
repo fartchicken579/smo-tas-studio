@@ -630,6 +630,7 @@ static void clearTimeline() {
     trackTo = oldTo = -1;
     snapClear();
     markCount = 0;
+    axis.on = false;
     g = Core();
     memset(other, 0, sizeof(other));
 }
@@ -1401,6 +1402,15 @@ static void commandFile() {
         landing = Landing();
         sscanf(w + 5, "%d:%d:%d:%f:%d:%d", &landing.what, &landing.count, &landing.thrown, &landing.beside, &landing.look, &landing.times);
         landingStart();
+    } else if (!strncmp(w, "axis:", 5)) {  // axis:how, axis:off, axis:? = report
+        if (w[5] == 'o')
+            axis.on = false;
+        else if (w[5] != '?')
+            axisSet(atoi(w + 5));
+        f32 a = 0, b = 0, c = 0, d = 0;
+        axisOf(r.pos - axis.pos, &a, &b);
+        axisOf(r.vel, &c, &d);
+        snprintf(report, sizeof(report), "axis %d way %.4f along %.4f right %.4f speed %.4f %.4f", axis.on, axis.way, a, b, c, d);
     } else if (!strncmp(w, "pick:", 5))
         movePick = atoi(w + 5);
     else if (!strncmp(w, "player:", 7))
@@ -1519,6 +1529,12 @@ void updateKeys() {
     const bool ctrl = InputHelper::isModifierHold(nn::hid::KeyboardModifier::Control);
     if (keyTap(K::T))
         askAhead();
+    if (keyTap(K::L)) {
+        if (axis.on)
+            axis.on = false;
+        else
+            axisSet(0);
+    }
     if (ctrl && keyTap(K::Z))
         undo();
     if (ctrl && keyTap(K::Y))

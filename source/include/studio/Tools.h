@@ -135,6 +135,16 @@ s32 actorFind(const char* text, bool thereOnly, s32* out, s32 most);
 void watchToggle(s32 index);
 bool watchLook(s32 i, ActorInfo* o);
 
+// ---- a line to stay on (relative axes): from a point one way over the ground
+struct Axis {
+    bool on = false;
+    sead::Vector3f pos;
+    f32 way = 0;  // world degrees, 0 = +x, 90 = -z
+};
+extern Axis axis;
+void axisSet(s32 how);                                            // 0 the way he faces, 1 his velocity
+void axisOf(const sead::Vector3f& v, f32* along, f32* right);  // a direction split along the line and to the right of it
+
 // ---- edits
 void remember();  // in front of a change of rows by hand
 void undo();

@@ -334,6 +334,19 @@ void drawOverlays() {
         if (p->mHackCap && !p->mHackCap->mFlags->isModelHidden)
             ring(al::getTrans(p->mHackCap), 45, IM_COL32(255, 110, 200, 230), 2);
     }
+    if (axis.on) {  // the line, at his height, and the way straight back to it
+        const f32 a = axis.way * 0.01745329f;
+        const sead::Vector3f d = {cosf(a), 0, -sinf(a)};
+        f32 along, right;
+        axisOf(at - axis.pos, &along, &right);
+        const sead::Vector3f start = {axis.pos.x, at.y + 5, axis.pos.z}, foot = start + d * along;
+        const f32 from = fminf(along, 0) - 500, to = fmaxf(along, 0) + 3000;
+        for (f32 k = from; k < to; k += 250)
+            line(start + d * k, start + d * (k + 250), IM_COL32(255, 178, 62, 210), 2);
+        if (fabsf(right) > 1)
+            line(at + sead::Vector3f{0, 5, 0}, foot, IM_COL32(255, 106, 92, 230), 2);
+        ring(start, 20, IM_COL32(255, 178, 62, 230), 2);
+    }
     for (s32 i = 0; i < watchedNum; i++)
         if (ActorInfo a; watchLook(i, &a)) {
             const ImU32 c = a.there ? IM_COL32(255, 178, 62, 230) : IM_COL32(139, 143, 158, 200);
