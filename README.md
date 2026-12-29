@@ -205,10 +205,9 @@ Close Eden, start `Uninstall.bat` and choose the same `eden.exe`. On Linux, run 
 The source is in [`source`](source), and [`BUILDING.md`](source/BUILDING.md) says how to build it. The new parts are in `source/src/studio` and `source/include/studio`.
 
 - [LunaKit](https://github.com/Amethyst-szs/smo-lunakit) by Amethyst-szs, CraftyBoss and contributors
-- [The LunaKit version with TAS tools](https://github.com/StarlessCatDev/smo-lunakit) by MrKatzen and contributors, which this is built on
+- [The LunaKit version with TAS tools](https://github.com/StarlessCatDev/smo-lunakit) by StarlessCat (formerly MrKatzen) and contributors, which this is built on. Some of the ready-made timings come from StarlessCat's Reverse ICC script too
 - [LibHakkun](https://codeberg.org/fruityloops1/LibHakkun) by fruityloops1, [OdysseyHeaders](https://github.com/MonsterDruide1/OdysseyHeaders) by MonsterDruide1 and contributors, [Dear ImGui](https://github.com/ocornut/imgui) by ocornut
 - [TSV-TAS-2](https://github.com/Xiivler/TSV-TAS-2) for the script format
-- StarlessCat, whose Reverse ICC script some of the ready-made timings come from
 
 TAS Studio was written with the help of AI (Claude).
 
