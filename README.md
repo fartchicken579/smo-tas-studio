@@ -20,7 +20,7 @@ It is a mod for Super Mario Odyssey **1.0.0** on the **Eden** emulator (PC). It 
 
 | | |
 |---|---|
-| Computer | Windows 10 or 11 with at least **16 GB of RAM** (8 GB is not enough) |
+| Computer | Windows 10 or 11, or Linux ([new, please report](#linux)), with at least **16 GB of RAM** (8 GB is not enough) |
 | Emulator | **Eden**, already set up so that Super Mario Odyssey runs. Tested with v0.2.1 |
 | Game | Super Mario Odyssey **version 1.0.0**, your own copy. If you installed an update, turn it off: right click the game in Eden, Properties, Add-Ons |
 | Input | Keyboard and mouse. A controller helps, but is not needed |
@@ -28,6 +28,8 @@ It is a mod for Super Mario Odyssey **1.0.0** on the **Eden** emulator (PC). It 
 It does not work on a real Switch, and other emulators are not tested. The game, keys and firmware are not included, and please don't ask for them.
 
 ## Install
+
+### Windows
 
 1. **[Download the zip](https://github.com/fartchicken579/smo-tas-studio/archive/refs/heads/main.zip)** and unzip it (right click, *Extract All*). Don't start anything from inside the zip.
 2. **Close Eden.**
@@ -43,7 +45,25 @@ It does not work on a real Switch, and other emulators are not tested. The game,
 
 To change the version later, run `Install.bat` again.
 
-**Check that it worked:** start the game and load your save. For the first few seconds in the kingdom, the top left says *"Tab opens the TAS menu"*.
+### Linux
+
+The mod is the same, only the installer is different. **It has not been tried on a real Linux PC yet**, so please [tell us](https://github.com/fartchicken579/smo-tas-studio/issues) how it went. You need Python 3, which most systems already have.
+
+1. [Download the zip](https://github.com/fartchicken579/smo-tas-studio/archive/refs/heads/main.zip) and unzip it.
+2. Close Eden.
+3. Open a terminal in the unzipped folder and run:
+   ```
+   bash install.sh
+   ```
+4. Pick a version, or press Enter for the suggested one.
+
+It finds Eden in the usual place (`~/.config/eden` and `~/.local/share/eden`) and as a Flatpak. For a portable Eden, give it the folder that has `user` in it: `bash install.sh --eden /path/to/that/folder`
+
+To change the version later, run it again. To remove it, run `bash uninstall.sh`.
+
+### Did it work?
+
+Start the game and load your save. For the first few seconds in the kingdom, the top left says *"Tab opens the TAS menu"*.
 
 <details>
 <summary><b>What the installer changes</b></summary>
@@ -54,7 +74,7 @@ To change the version later, run `Install.bat` again.
 - It clears three Eden hotkeys that clash with undo, copy and paste: `Ctrl Z` (turbo), `Ctrl C` (connect to room), `Ctrl V` (performance overlay).
 - If LunaKit or another mod uses the same slot (`subsdk4`), it is moved to the folder `TAS Studio - other mods`. Nothing is deleted.
 
-A copy of your old settings is kept next to them, as `qt-config.ini.before-tas-studio`. `Uninstall.bat` puts everything back.
+A copy of your old settings is kept next to them, as `qt-config.ini.before-tas-studio`. `Uninstall.bat` (Linux: `uninstall.sh`) puts everything back.
 </details>
 
 <details>
@@ -150,9 +170,9 @@ The `.tsv` files are normal [TSV-TAS-2](https://github.com/Xiivler/TSV-TAS-2) sc
 
 ## If something goes wrong
 
-**Nothing happens when I press Tab.** Click into the game picture once. Then check in the game's Properties, Add-Ons, that `TAS Studio` is ticked and LunaKit is not. If it still does nothing, close Eden and run `Install.bat` again.
+**Nothing happens when I press Tab.** Click into the game picture once. Then check in the game's Properties, Add-Ons, that `TAS Studio` is ticked and LunaKit is not. If it still does nothing, close Eden and run the installer again.
 
-**`,` says "This is as far back as it goes" right away.** Eden gives the game too little memory. Run `Install.bat` again, or set the memory layout to 8 GB (Normal) or 6 GB (Light) in the game's Properties.
+**`,` says "This is as far back as it goes" right away.** Eden gives the game too little memory. Run the installer again, or set the memory layout to 8 GB (Normal) or 6 GB (Light) in the game's Properties.
 
 **The game runs far too fast.** Press `Ctrl U` in Eden. That turns its speed limit on.
 
@@ -160,7 +180,7 @@ The `.tsv` files are normal [TSV-TAS-2](https://github.com/Xiivler/TSV-TAS-2) sc
 
 **Eden crashed.** Start it again and open your TAS with Tab, Open. It is saved after two seconds without a change, and right before every frame with `+` or `-`.
 
-**My PC is slow after closing Eden.** Eden sometimes stays in memory. End `eden.exe` in the Task Manager.
+**My PC is slow after closing Eden.** Eden sometimes stays in memory. End `eden.exe` in the Task Manager (seen on Windows).
 
 **The game picture is black.** Your screen was asleep. Move the mouse.
 
@@ -178,7 +198,7 @@ Still stuck? Open an [issue](https://github.com/fartchicken579/smo-tas-studio/is
 
 ## Uninstall
 
-Close Eden, start `Uninstall.bat` and choose the same `eden.exe`. Your settings and other mods come back, and your TASes stay.
+Close Eden, start `Uninstall.bat` and choose the same `eden.exe`. On Linux, run `bash uninstall.sh`. Your settings and other mods come back, and your TASes stay.
 
 ## Source code and credits
 
