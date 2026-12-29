@@ -7,10 +7,12 @@
 #include "al/Library/Nerve/NerveStateCtrl.h"
 
 #include "game/Player/HackCap.h"
+#include "game/Player/PlayerAnimator.h"
 #include "game/Util/PlayerUtil.h"
 
 #include <cmath>
 #include <cstring>
+#include <typeinfo>
 
 #include "helpers/GetHelper.h"
 
@@ -23,6 +25,19 @@ Ahead ahead;
 s32 aheadFrames = 60;
 bool aheadAuto = false;
 Finder finder;
+
+Doing aheadDoing[cMaxAhead + 1];
+static Doing doing() {
+    PlayerActorHakoniwa* p = tryGetStageScene() ? tryGetPlayerActorHakoniwa() : nullptr;
+    al::NerveKeeper* k = p ? p->getNerveKeeper() : nullptr;
+    auto* s = k && k->mStateCtrl ? k->mStateCtrl->findStateInfo(k->getCurrentNerve()) : nullptr;
+    if (!s || !s->state)
+        return Doing::Other;
+    if (p->mAnimator && !strcmp(p->mAnimator->mCurAnim.cstr(), "LandStiffen"))
+        return Doing::Stiff;
+    const char* n = typeid(*s->state).name();
+    return strstr(n, "PlayerStateJump") ? Doing::Jump : strstr(n, "PlayerStateSpinCap") ? Doing::Throw : strstr(n, "PlayerStateFall") ? Doing::Fall : Doing::Other;
+}
 
 static void look(Track* t) {
     *t = Track();
@@ -95,6 +110,7 @@ s32 aheadRun() {
         ahead.from = sBase;
         ahead.num = 0;
         look(&ahead.at[0]);
+        aheadDoing[0] = doing();
         sPhase = Phase::Run;
     }
     if (sPhase == Phase::Run)
@@ -142,6 +158,11 @@ static Row plainRow(s32 frame) {
         r.shake = r.bothHands = 0;
     }
     return r;
+}
+
+Row aheadPlain(s32 frame) {
+    sBase = g.cur;
+    return plainRow(frame);
 }
 
 // the button that begins on the row, and how long it is held
@@ -199,6 +220,7 @@ void aheadAfter() {
         return;
     sDone++;
     look(&ahead.at[sDone]);
+    aheadDoing[sDone] = doing();
     ahead.num = sDone;
     if (sDone >= sWant) {
         sPhase = Phase::Back;

@@ -137,7 +137,7 @@ void openMemory() {
     const u64 base = findHeap(&end), had = end - base;
     if (sArena || had < (2048ull << 20))  // asking for less than the game has would take its memory away
         return;
-    static constexpr u64 cSizes[] = {2560, 2304, 2048, 1024, 960, 896};  // MB; from 1024 on the light version. 6 GB would allow 1.6 GB, but the point is to use little
+    static constexpr u64 cSizes[] = {6144, 5632, 4608, 2560, 2304, 2048, 1024, 960, 896};  // MB; over 2560 the heavy version (Eden set to 12 or 10 GB), from 1024 on the light version. 6 GB would allow 1.6 GB, but the point is to use little
     for (const u64 mb : cSizes) {
         const u64 more = mb << 20;
         u64 at = 0;
@@ -404,7 +404,7 @@ static bool begin(s32 frame) {  // a new stage: whole copies
     if (sPages > cMaxPages || whole + (192ull << 20) > sArenaSize)
         return false;
     sShadow = (u8*)(((u64)sArena + cPage - 1) & ~(cPage - 1));
-    const u64 left = sArenaSize - (sShadow + whole - sArena) - cPage, ring = sLight ? 64ull << 20 : left / 2;
+    const u64 left = sArenaSize - (sShadow + whole - sArena) - cPage, ring = sLight ? 64ull << 20 : sArenaSize > (3000ull << 20) ? left / 4 * 3 : left / 2;
     sRingUnits = ring / cUnit;
     sPoolUnits = (left - ring) / cUnit;
     sRing = sShadow + whole;

@@ -694,8 +694,10 @@ static void pageOpen() {
     }
 }
 
+s32 movePick = 0;
 static void pageMoves() {
-    static s32 pick = 0, count[32], way = 0;
+    s32& pick = movePick;
+    static s32 count[40], way = 0;
     static f32 own = 90;
     static bool first = true;
     if (first)
@@ -724,6 +726,41 @@ static void pageMoves() {
     if (m.countName) {
         ImGui::TextUnformatted(m.countName);
         ImGui::SliderInt("##count", &count[pick], m.least, m.most);
+    }
+    if (m.landing) {
+        static s32 thrown = 0, times = 1, far_ = 300;
+        static f32 beside = 90;
+        static bool right = false;
+        if (m.landing == 1) {
+            ImGui::TextUnformatted("Jumps in a row");
+            ImGui::SliderInt("##times", &times, 1, 5);
+        } else {
+            static const char* const how[] = {"Y button", "Shake up", "Shake down", "Shake left", "Shake right"};
+            ImGui::Combo("##how", &thrown, how, 5);
+            if (ImGui::RadioButton("Left of his velocity", !right))
+                right = false;
+            ImGui::SameLine();
+            if (ImGui::RadioButton("Right", right))
+                right = true;
+            ImGui::SliderFloat("##beside", &beside, 0, 180, "%.2f degrees beside it");
+        }
+        ImGui::TextUnformatted("Look for the landing within (frames)");
+        ImGui::SliderInt("##far", &far_, 10, cMaxAhead);
+        ImGui::PopItemWidth();
+        ImGui::Dummy({0, 6});
+        if (ImGui::Button("Put it there", {170, 40}) && isOn()) {
+            landing = {m.landing, count[pick], thrown, right ? -beside : beside, far_, m.landing == 1 ? times : 1};
+            landingStart();
+            sMenu = false;
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Undo", {90, 40}))
+            undo();
+        ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + 370);
+        hintText("The real game runs ahead from this frame, so be in the air already or have the inputs up to the fall set. The frames up to the landing keep what they have.");
+        ImGui::PopTextWrapPos();
+        ImGui::EndGroup();
+        return;
     }
     if (m.stickFrom >= 0) {  // worked out frame by frame
         static f32 beside = 90;

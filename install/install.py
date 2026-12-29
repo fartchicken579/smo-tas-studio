@@ -114,6 +114,7 @@ def main():
     a.add_argument('--eden', help="folder of a portable Eden (the one that has 'user' in it)")
     a.add_argument('--version', choices=('normal', 'light'))
     a.add_argument('--yes', action='store_true', help='no questions')
+    a.add_argument('--home', help='the folder that is kept (updater)')
     a.add_argument('--remove', action='store_true', help='take TAS Studio out again')
     a = a.parse_args()
     print('TAS Studio for Super Mario Odyssey 1.0.0\n')
@@ -203,8 +204,9 @@ def main():
     for f in ('subsdk4', 'main.npdm'):
         shutil.copyfile(HERE / 'mod/exefs' / f, mod / 'exefs' / f)
     shutil.copytree(HERE / 'sdmc', sd, dirs_exist_ok=True)
-    if (HERE.parent / 'live').is_dir():  # so that live.sh knows where the scripts go
-        (HERE.parent / 'live/where.txt').write_text(str(sd), 'utf-8')
+    keep = Path(a.home) if a.home else HERE.parent
+    if (keep / 'live').is_dir():  # so that live.sh knows where the scripts go
+        (keep / 'live/where.txt').write_text(str(sd), 'utf-8')
 
     if old:
         restore()
@@ -223,6 +225,9 @@ def main():
         changes.append({'file': str(f), 'section': s, 'key': k, 'was': get(t, s, k), 'set': v})
         write(f, put(t, s, k, v))
     note.write_text(json.dumps({'version': version, 'aside': moved, 'changes': changes}, indent=1), 'utf-8')
+    state = keep / 'install/installed.txt'  # update.sh uses the same Eden and version again
+    build = [x for x in state.read_text('utf-8').splitlines() if x.startswith('build=')] if state.exists() else []
+    state.write_text('\n'.join([f'eden={pick[2].parent if a.eden else ""}', f'version={version}'] + build) + '\n', 'utf-8')
     print(f'\nDone, TAS Studio ({version}) is installed.\nStart Super Mario Odyssey in Eden, load your save, then press Tab.')
 
 

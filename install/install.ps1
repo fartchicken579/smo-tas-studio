@@ -1,6 +1,6 @@
 # Installs TAS Studio into Eden (Windows PowerShell 5 or newer). Started by Install.bat and Uninstall.bat.
 # -Eden <path of eden.exe or its folder>  -Version normal|light  -Yes = no questions  -Remove = take it out again
-param([string]$Eden = '', [ValidateSet('', 'normal', 'light')][string]$Version = '', [switch]$Yes, [switch]$Remove)
+param([string]$Eden = '', [ValidateSet('', 'normal', 'light')][string]$Version = '', [switch]$Yes, [switch]$Remove, [string]$Home_ = '')      # -Home_ = the folder that is kept (updater)
 $ErrorActionPreference = 'Stop'
 $here = $PSScriptRoot
 $title = '0100000000010000'      # Super Mario Odyssey
@@ -141,7 +141,7 @@ if ($others) {
 New-Item -ItemType Directory -Force (Join-Path $mod 'exefs') | Out-Null
 Copy-Item -Force (Join-Path $here 'mod\exefs\*') (Join-Path $mod 'exefs')
 Copy-Item -Force -Recurse (Join-Path $here 'sdmc\*') $sd
-$live = Join-Path (Split-Path $here) 'live'      # so that Live script.bat knows where the scripts go
+$live = Join-Path $(if ($Home_) { $Home_ } else { Split-Path $here }) 'live'      # so that Live script.bat knows where the scripts go
 if (Test-Path -LiteralPath $live) { [IO.File]::WriteAllText((Join-Path $live 'where.txt'), $sd) }
 
 # ---- settings: a copy of the file first, and the old values in installed.json
@@ -161,6 +161,10 @@ foreach ($w in $wanted) {
 }
 [ordered]@{ version = $Version; aside = $moved; changes = $changes } | ConvertTo-Json -Depth 5 | Set-Content -Encoding UTF8 -LiteralPath $note
 
+$keep = if ($Home_) { $Home_ } else { Split-Path $here }      # Update.bat uses the same Eden and version again
+$stateFile = Join-Path $keep 'install\installed.txt'
+$build = @(); if (Test-Path -LiteralPath $stateFile) { $build = @([IO.File]::ReadAllLines($stateFile) | Where-Object { $_ -match '^build=' }) }
+[IO.File]::WriteAllLines($stateFile, [string[]](@("eden=$folder", "version=$Version") + $build))
 Write-Host ''
 Write-Host "Done, TAS Studio ($Version) is installed." -ForegroundColor Green
 Write-Host 'Start Super Mario Odyssey in Eden, load your save, then press Tab.'

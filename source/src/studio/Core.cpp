@@ -911,7 +911,7 @@ static void liveTake() {
 }
 static void liveLook() {  // once per picture
     static s32 t = 0;
-    if (!liveOn || !g.source_[0] || ++t % 20 || g.mode != Mode::Paused || g.cur < g.target || g.back || g.jump >= 0 || sGoTo >= 0 || aheadBusy() || typing())
+    if (!liveOn || !g.source_[0] || ++t % 20 || g.mode != Mode::Paused || g.cur < g.target || g.back || g.jump >= 0 || sGoTo >= 0 || aheadBusy() || typing() || landingBusy())
         return;
     char path[192];
     snprintf(path, sizeof(path), "sd:/smo/tas/scripts/%s", g.source_);
@@ -1300,7 +1300,7 @@ static void commandFile() {
         outPos = 0;
         sAt = sCmd;
     }
-    if (isOn() && (g.mode != Mode::Paused || g.cur < g.target || g.back || g.jump >= 0 || sGoTo >= 0 || aheadBusy()))
+    if (isOn() && (g.mode != Mode::Paused || g.cur < g.target || g.back || g.jump >= 0 || sGoTo >= 0 || aheadBusy() || landingBusy()))
         return;  // busy
     Readout r;
     readOut(&r);
@@ -1397,7 +1397,13 @@ static void commandFile() {
     else if (!strncmp(w, "beside:", 7)) {  // for move:90: degrees beside his velocity, left = +; follow
         int f = 0;
         sscanf(w + 7, "%f:%d", &besideAngle, &f), besideFollow = f;
-    } else if (!strncmp(w, "player:", 7))
+    } else if (!strncmp(w, "land:", 5)) {  // land:what:count:thrown:beside:look:times
+        landing = Landing();
+        sscanf(w + 5, "%d:%d:%d:%f:%d:%d", &landing.what, &landing.count, &landing.thrown, &landing.beside, &landing.look, &landing.times);
+        landingStart();
+    } else if (!strncmp(w, "pick:", 5))
+        movePick = atoi(w + 5);
+    else if (!strncmp(w, "player:", 7))
         takePlayer(atoi(w + 7) - 1);
     else if (!strncmp(w, "two:", 4))
         setTwo(atoi(w + 4));
@@ -1483,6 +1489,7 @@ void updateKeys() {
     if (!isOn())
         return;
     liveLook();
+    landingTick();
     countTaps();
     if (typing() || ImGui::GetIO().WantTextInput) {  // digits, . and , are text now
         sTapNext = sTapBack = 0;

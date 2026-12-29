@@ -59,6 +59,23 @@ void finderStart();
 void finderStop();
 void finderApply();
 
+// ---- something on the very frame he lands (Landing.cpp): the real game runs ahead to find it, then it is tried
+enum class Doing : u8 { Other, Jump, Throw, Stiff, Fall };
+extern Doing aheadDoing[cMaxAhead + 1];  // what he does in the frames of the last look ahead
+Row aheadPlain(s32 frame);               // the row a look ahead plays there
+struct Landing {
+    s32 what = 1;       // 1 jump, 2 throw (framethrow)
+    s32 count = 10;     // frames B is held, or the stick of the throw
+    s32 thrown = 0;     // 0 Y, else a shake (Shake)
+    f32 beside = 90;    // stick beside his velocity, left = +
+    s32 look = 300;     // frames to look for the landing
+    s32 times = 1;      // jumps one behind the other
+};
+extern Landing landing;
+void landingStart();
+void landingTick();  // once per picture
+bool landingBusy();
+
 // ---- versions of a section (Versions.cpp)
 struct Version {
     char name[72];
@@ -83,6 +100,7 @@ struct Move {
     s32 (*make)(Row* out, f32 angle, s32 count);  // gives the number of rows; angle = way he goes, count = the number the move asks for
     const char* countName;                        // nullptr = no number
     s32 count, least, most;
+    s32 landing = 0;     // 1 jump, 2 throw on the next landing (make is not used)
     s32 stickFrom = -1;  // from 0: from this row on the stick is worked out when the row is played, from his velocity then
 };
 extern const Move moves[];
@@ -92,6 +110,7 @@ s32 movePut(s32 index, f32 angle, s32 count);  // writes it into the rows from n
 extern f32 besideAngle;    // 90
 extern bool besideFollow;  // every frame from the velocity of that frame, else the way it was on the first one
 void besideRow(s32 frame, Row* r, bool played);
+void besideSet(s32 from, s32 to, f32 by, bool follow);
 void besideOff(s32 frame);  // these rows are now somebody else's; -1 = all
 f32 velocityWay();         // degrees in the world, 0 = +x, 90 = -z
 f32 stickOf(f32 world);    // Ui.cpp
@@ -132,6 +151,7 @@ extern bool showTriangles, showFeet, showArrows, showBody, showPath, showOldPath
 extern f32 triangleRange;
 void drawOverlays();
 void setCollisionView(bool on);
+extern s32 movePick;  // the move shown on the page Moves
 void openMenu(s32 page);  // -1 = close
 bool typing();            // a number is being typed: no key is a shortcut
 void typeStart(s32 field);  // 0 1 left stick angle, magnitude; 2 3 right stick

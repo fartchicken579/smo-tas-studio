@@ -182,13 +182,13 @@ const Move moves[] = {
     {"Ground", "Roll", "Crouch and roll in 2 frames, fills the speed up to 20 the way he faces", roll, "Hold ZL (frames)", 10, 1, 120},
     {"Ground", "Roll boosts", "Shakes every 16 frames, as fast as they count. Fills up to 29, over 35 they slow him down", boosts, "How many", 3, 1, 40},
     {"Ground", "Roll cancel throw", "Out of a roll. Stick 90 degrees beside his way keeps the speed", rollCancel, "Slide (frames)", 18, 1, 30},
-    {"Ground", "Roll cancel, 90 by itself", "Out of a roll. Holds the stick 90 degrees beside his velocity by itself, measured on the frame of the cancel", rollCancel, "Slide (frames)", 18, 1, 30, 1},
+    {"Ground", "Roll cancel, 90 by itself", "Out of a roll. Holds the stick 90 degrees beside his velocity by itself, measured on the frame of the cancel", rollCancel, "Slide (frames)", 18, 1, 30, 0, 1},
     {"Ground", "Throw to quickturn roll", "Out of a roll that is at least 10 frames old. The stick is the way of the throw, best about 60 to 90 degrees beside his roll. He slides there, turns, and the new roll adds its 20 beside it", throwRoll, "Turns to: 0 right, 1 left", 0, 0, 1},
     {"Ground", "Run", "Holds the stick", run, "Frames", 30, 1, 600},
     {"Ground", "Turn the stick", "Only the turning, to have the spin ready", spinCharge, "Frames", 12, 1, 60},
     {"Air", "Jump", "B with the stick held", jump, "Hold B (frames)", 10, 1, 30},
     {"Air", "Long jump", "While running or rolling", longJump, "Hold ZL (frames)", 10, 1, 60},
-    {"Air", "Vector, 90 by itself", "In the air. Holds the stick 90 degrees beside his velocity, measured on the first of these frames. That turns him without losing speed", run, "Frames", 20, 1, 120, 0},
+    {"Air", "Vector, 90 by itself", "In the air. Holds the stick 90 degrees beside his velocity, measured on the first of these frames. That turns him without losing speed", run, "Frames", 20, 1, 120, 0, 0},
     {"Air", "Dive", "Pound and dive on the next frame", dive, "Hold the stick (frames)", 10, 0, 60},
     {"Air", "Throw, dive, bounce", "Throws Cappy ahead, dives onto him. Y is held so he waits", throwBounce, "Hold Y (frames)", 30, 20, 60},
     {"Cappy", "Up throw", "Both hands up", upThrow, nullptr, 0, 0, 0},
@@ -198,6 +198,8 @@ const Move moves[] = {
     {"Menus", "Mash the skip", "+ and A in turn, when the first possible frame is not known", mashSkip, "Frames", 60, 2, 1200},
     {"Menus", "Mash text", "B and A in turn, one press every frame", mashText, "Frames", 60, 2, 1200},
     {"Menus", "Wait", "Nothing at all", wait, "Frames", 30, 1, 1200},
+    {"On landing", "Jump on landing", "Finds the frame he lands on and jumps there. Also skips the stun of a long fall. More than one: jumps again on every landing, for a triple jump", nullptr, "Hold B (frames)", 10, 1, 40, 1},
+    {"On landing", "Framethrow", "A throw on the very frame he lands. Skips the stun of a long fall, and thrown to the side he keeps his speed. Only out of a fall, not out of a jump", nullptr, "Hold the stick (frames)", 15, 1, 60, 2},
 };
 const s32 moveNum = sizeof(moves) / sizeof(moves[0]);
 
@@ -211,6 +213,9 @@ f32 velocityWay() {
     Readout r;
     readOut(&r);
     return atan2f(-r.vel.z, r.vel.x) * 57.29578f;
+}
+void besideSet(s32 from, s32 to, f32 by, bool follow) {
+    sBeside = from, sBesideTo = to, sBesideBy = by, sBesideFollow = follow;
 }
 void besideOff(s32 frame) {
     if (frame < 0 || (sBeside >= 0 && frame >= sBeside - 1 && frame <= sBesideTo))
@@ -234,7 +239,7 @@ void besideRow(s32 frame, Row* r, bool played) {
 
 s32 movePut(s32 index, f32 angle, s32 count) {
     static Row made[1400];
-    if (index < 0 || index >= moveNum || g.mode != Mode::Paused || g.cur < 0)
+    if (index < 0 || index >= moveNum || !moves[index].make || g.mode != Mode::Paused || g.cur < 0)
         return 0;
     const s32 n = moves[index].make(made, angle, count);
     remember();

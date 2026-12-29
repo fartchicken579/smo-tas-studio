@@ -8,9 +8,11 @@ It is a mod for Super Mario Odyssey **1.0.0** on the **Eden** emulator (PC). It 
 
 - [What you need](#what-you-need)
 - [Install](#install)
+- [Update](#update)
+- [Open a script you already have](#open-a-script-you-already-have)
 - [Your first TAS](#your-first-tas)
 - [All keys](#all-keys)
-- [Your files, and opening scripts](#your-files-and-opening-scripts)
+- [Your files](#your-files)
 - [Live scripts: edit in your spreadsheet](#live-scripts-edit-in-your-spreadsheet-watch-in-the-game)
 - [What else is in it](#what-else-is-in-it)
 - [If something goes wrong](#if-something-goes-wrong)
@@ -89,6 +91,27 @@ A copy of your old settings is kept next to them, as `qt-config.ini.before-tas-s
 6. In Eden's hotkey settings, clear `Ctrl Z`, `Ctrl C` and `Ctrl V`.
 </details>
 
+## Update
+
+Close Eden and double click **`Update.bat`** (Linux and macOS: `bash update.sh`). It gets the newest version from here and installs it with the same settings. Your TASes stay.
+
+If your folder has no `Update.bat` yet, download the zip once more and run `Install.bat`.
+
+## Open a script you already have
+
+**A `.tsv` file or a Google Sheet:**
+
+1. In the folder you unzipped, double click **`Live script.bat`**. A black window opens.
+   - `.tsv` file: drag the file into that window and press Enter. Even quicker: skip the double click and drop the `.tsv` right on top of the `Live script.bat` icon.
+   - Google Sheet: share it as *Anyone with the link*, paste the link into that window and press Enter.
+   - Linux and macOS: `bash live.sh your_script.tsv`, or the link in quotes.
+2. The first time, it asks to download Xiivler's converter. Type `y`. You need [Python 3](https://www.python.org/downloads/).
+3. In the game, load your save, press **Tab**, click **Open** and pick your script.
+
+If you leave that window open, the game also takes in every change you make to the script. More about that under [Live scripts](#live-scripts-edit-in-your-spreadsheet-watch-in-the-game).
+
+**A `.stas` file:** put it into Eden's `sdmc/smo/tas/scripts` folder (in Eden: *File, Open Eden Folders*), then **Tab, Open**.
+
 ## Your first TAS
 
 1. Walk Mario to where the TAS should start.
@@ -144,7 +167,7 @@ It saves by itself two seconds after you stop.
 
 **Free camera:** hold the right mouse button to look, `W A S D` to move, `E` and `Q` for up and down, Shift for faster, the wheel changes the speed.
 
-## Your files, and opening scripts
+## Your files
 
 Everything is in Eden's SD card folder, `sdmc/smo/tas`. (In Eden: *File, Open Eden Folders*.)
 
@@ -153,27 +176,20 @@ Everything is in Eden's SD card folder, `sdmc/smo/tas`. (In Eden: *File, Open Ed
 | `studio` | Your TASes. `.tsv` is the script, that is **the file to share**. `.tas` is TAS Studio's own file with your savestates |
 | `scripts` | Put `.stas` scripts here to open them with **Tab, Open** |
 
-The `.tsv` files are normal [TSV-TAS-2](https://github.com/Xiivler/TSV-TAS-2/tree/stas-dev) scripts. Its converter (from the **stas-dev** branch, the main one writes an older format) turns them into `.stas`, which LunaKit plays: `python tsv-tas.py -s your_tas.tsv your_tas.stas`. To open somebody's `.tsv` here, convert it the same way and put the `.stas` into `scripts`, or use a live script.
+The `.tsv` files are normal [TSV-TAS-2](https://github.com/Xiivler/TSV-TAS-2/tree/stas-dev) scripts. Its converter (from the **stas-dev** branch, the main one writes an older format) turns them into `.stas`, which LunaKit plays: `python tsv-tas.py -s your_tas.tsv your_tas.stas`. To open somebody's `.tsv` here, see [Open a script you already have](#open-a-script-you-already-have).
 
 ## Live scripts: edit in your spreadsheet, watch in the game
 
 You can keep writing your script in Google Sheets, Excel or a text editor. The game takes in every change while it runs. Your savestates before the change stay, and the game goes back to the frame you were on, with the new inputs.
 
-You need Python 3 ([Windows download](https://www.python.org/downloads/)).
-
-1. Start the helper:
-   - **A `.tsv` file:** drag it onto `Live script.bat`.
-   - **A Google Sheet:** share it as *Anyone with the link* (viewer is enough), start `Live script.bat` and paste the link. Copy the link while the right tab of the sheet is open.
-   - **Linux and macOS:** `bash live.sh your_script.tsv`, or the link in quotes.
-2. The first time, it asks to download Xiivler's converter TSV-TAS-2. Type `y`.
-3. In the game: **Tab, Open**, and pick the script.
-4. Edit. A saved file arrives in about a second, a Google Sheet within a few seconds.
+1. Open the script as described in [Open a script you already have](#open-a-script-you-already-have), and leave the black window open. For a Google Sheet, copy the link while the right tab of the sheet is open. Viewer rights are enough.
+2. Edit your script. A saved file arrives in about a second, a Google Sheet within a few seconds.
 
 If the script has a mistake, the helper says so and the game keeps the last good one. A change replaces what you changed inside the game, and `Ctrl Z` brings that back. To switch it off: Tab, Section, *Live*.
 
 ## What else is in it
 
-**Moves** (Tab, Moves): 22 ready-made moves with good timings, such as spin pound roll, throw to quickturn roll, roll boosts and cutscene skip. *Roll cancel, 90 by itself* measures Mario's velocity and holds the stick 90 degrees beside it. *Vector, 90 by itself* does the same in the air.
+**Moves** (Tab, Moves): 24 ready-made moves with good timings, such as spin pound roll, throw to quickturn roll, roll boosts and cutscene skip. *Roll cancel, 90 by itself* measures Mario's velocity and holds the stick 90 degrees beside it. *Vector, 90 by itself* does the same in the air. *Jump on landing* and *Framethrow* find the exact frame Mario lands on, put the input there and check that it worked. Both skip the stun of a long fall.
 
 ![The list of moves](pictures/moves.png)
 
