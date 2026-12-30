@@ -111,6 +111,8 @@ s32 aheadRun() {
         ahead.num = 0;
         look(&ahead.at[0]);
         aheadDoing[0] = doing();
+        moonAhead(0);
+        moonStart();
         sPhase = Phase::Run;
     }
     if (sPhase == Phase::Run)
@@ -221,7 +223,14 @@ void aheadAfter() {
     sDone++;
     look(&ahead.at[sDone]);
     aheadDoing[sDone] = doing();
+    moonAhead(sDone);
     ahead.num = sDone;
+    if (sDone < sWant && !ahead.at[sDone].cut && moonTakes()) {  // the next frame would begin the moon's scene: nothing to see in it, so it is not run at all
+        aheadTakes = sDone;
+        for (s32 i = sDone + 1; sForFinder && i <= sWant; i++)  // a try has to have its whole length: he stands still
+            ahead.at[i] = ahead.at[sDone], aheadDoing[i] = aheadDoing[sDone], ahead.num = i;
+        sWant = sDone;
+    }
     if (sDone >= sWant) {
         sPhase = Phase::Back;
         sPictures = 0;
@@ -269,6 +278,8 @@ static f32 judge() {
             }
         }
         return -1e9f;
+    case Goal::Moon:
+        return moonJudge();
     case Goal::Near: {
         f32 best = 1e9f;  // the nearest he comes on the way
         for (s32 i = finder.rowFrom - ahead.from; i <= ahead.num; i++) {
@@ -291,6 +302,11 @@ void finderStart() {
     if (!snapHas(g.cur - 1)) {
         say("Step one frame first");
         return;
+    }
+    if (finder.goal == Goal::Moon && moonIndex < 0) {
+        moonPick(0);
+        if (moonIndex < 0)
+            return;
     }
     if (finder.step < 0.01f)
         finder.step = 0.01f;

@@ -352,7 +352,7 @@ static f32 infoHeight() {
     s32 n = 0;
     for (bool on : sNums)
         n += on;
-    return 67 + 21.f * (n + (refTo >= 0) + watchedNum * 3 + (axis.on ? 3 : 0));
+    return 67 + 21.f * (n + (refTo >= 0) + watchedNum * 3 + (axis.on ? 3 : 0) + (moonIndex >= 0 ? 6 : 0));
 }
 static void drawInfo(ImVec2 p) {
     Readout r;
@@ -439,6 +439,53 @@ static void drawInfo(ImVec2 p) {
         axisOf(r.vel, &along, &right);
         snprintf(s, sizeof(s), "%.3f / %.3f %s", along, fabsf(right), fabsf(right) < .0005f ? "" : right > 0 ? "right" : "left");
         line("Speed on / off", s);
+    }
+    if (moonIndex >= 0) {
+        MoonTouch t;
+        const bool ok = moonLook(&t);
+        const f32 dx = t.pos.x - t.moon.x, dz = t.pos.z - t.moon.z, side = hypotf(dx, dz);
+        snprintf(s, sizeof(s), !ok ? "not here" : t.gap > 0 ? "%.2f to go" : "touching, %.2f deep", fabsf(t.gap));
+        text(p.x + 16, y, 15, cAmber, "Moon");
+        textRight(p.x + size.x - 16, y, 15, cAmber, s);
+        y += 21;
+        snprintf(s, sizeof(s), !ok ? "-" : !t.awake ? "off" : t.wait == 1 ? "in 1 frame" : t.wait > 0 ? "in %d frames" : "yes", t.wait);
+        line("Can be taken", s);
+        f32 low = 0, high = 0;
+        if (ok && moonHeights(t, dx, dz, &low, &high))
+            snprintf(s, sizeof(s), "%.2f to %.2f", low, high);
+        else
+            snprintf(s, sizeof(s), ok ? "too far beside it" : "-");
+        line("Y that touches", s);
+        const f32 most = ok ? moonSide(t, side > .01f ? dx / side : 1, side > .01f ? dz / side : 0, t.pos.y) : -1;
+        if (most >= 0)
+            snprintf(s, sizeof(s), "%.2f / %.2f", side, most);
+        else
+            snprintf(s, sizeof(s), ok ? "%.2f / -" : "-", side);
+        line("Beside it / most", s);
+        s32 best = 0;
+        for (s32 i = 1; i <= ahead.num; i++)
+            if (aheadGap[i] < aheadGap[best])
+                best = i;
+        const bool asked = ahead.ok && ahead.from == g.cur;
+        if (!ok || !asked || aheadGap[best] > 1e8f)
+            snprintf(s, sizeof(s), ok && !asked ? "press T" : "-");
+        else if (const s32 k = moonGrab(); k >= 0)
+            snprintf(s, sizeof(s), "takes it on %d", ahead.from + k + 1);
+        else if (aheadGap[best] <= 0)
+            snprintf(s, sizeof(s), "too early by %d on %d", aheadWait[best], ahead.from + best);
+        else
+            snprintf(s, sizeof(s), "%.2f away on %d", aheadGap[best], ahead.from + best);
+        line("Look ahead", s);
+        const s32 first = ok && asked ? moonFirst() : -1;
+        if (first < 0)
+            snprintf(s, sizeof(s), ok && !asked ? "press T" : "-");
+        else if (aheadLow[first] > 1e8f)
+            snprintf(s, sizeof(s), "%d, beside it", ahead.from + first);
+        else {
+            const f32 y2 = ahead.at[first].pos.y, spare = y2 - aheadLow[first];
+            snprintf(s, sizeof(s), y2 > aheadHigh[first] ? "%d, %.2f too high" : spare < 0 ? "%d, %.2f too low" : "%d, %.2f to spare", ahead.from + first, y2 > aheadHigh[first] ? y2 - aheadHigh[first] : fabsf(spare));
+        }
+        line("Opens on", s);
     }
     ActorInfo from;
     sead::Vector3f origin = r.pos;
@@ -936,17 +983,19 @@ static void pageRoll() {
 }
 
 static void pageFind() {
-    static s32 width = 20, goal = 0, dir = 0;
+    static s32 width = 20, dir = 0;
+    s32 goal = (s32)finder.goal;
     static f32 ownDir = 0;
     const Ways w = ways();
     static f32 fixedWay = 0;
     ImGui::PushItemWidth(260);
-    static s32 kind = 0, from[3] = {0, -8, 1}, to[3] = {0, 8, 20}, row = 0;
+    static s32 from[3] = {0, -8, 1}, to[3] = {0, 8, 20}, row = 0;
+    s32 kind = (s32)finder.kind;
     hintText("Plays every try in the real game and keeps the best. Nothing is changed until you take it.");
     static const char* const kinds[] = {"The angle of the stick", "When it happens", "How long a button is held"};
-    ImGui::Combo("What to try", &kind, kinds, 3);
-    if (!finder.running)
-        finder.kind = (Kind)kind;
+    if (ImGui::Combo("What to try", &kind, kinds, 3) && !finder.running)
+        finder.kind = (Kind)kind, finder.done = false, finder.tries = 0;  // the old result was for something else
+    kind = (s32)finder.kind;
     if (kind == 0)
         ImGui::SliderInt("Frames with this stick", &width, 1, 120);
     else {
@@ -965,9 +1014,9 @@ static void pageFind() {
         ImGui::DragIntRange2(kind == 1 ? "Frames later" : "Frames held", &from[kind], &to[kind], .2f, kind == 1 ? -60 : 1, 60);
     }
     ImGui::SliderInt("Judged after so many frames", &finder.look, 1, 300);
-    static const char* const goals[] = {"Farthest in a direction", "Fastest at the end", "Highest at the end", "Closest to a point", "Lowest at the end", "Lands first", "Gets to a point first"};
-    ImGui::Combo("What counts", &goal, goals, 7);
-    finder.goal = (Goal)goal;
+    static const char* const goals[] = {"Farthest in a direction", "Fastest at the end", "Highest at the end", "Closest to a point", "Lowest at the end", "Lands first", "Gets to a point first", "Takes the moon as low as possible"};
+    if (ImGui::Combo("What counts", &goal, goals, 8) && !finder.running)
+        finder.goal = (Goal)goal, finder.done = false, finder.tries = 0;
     if (finder.goal == Goal::Along) {
         static const char* const ds[] = {"The way he goes", "The way he faces", "Where the camera looks", "My own angle"};
         ImGui::Combo("Direction", &dir, ds, 4);
@@ -989,6 +1038,8 @@ static void pageFind() {
         if (ImGui::Button("End of the look ahead") && ahead.num)
             finder.point = ahead.at[ahead.num].pos;
     }
+    if (finder.goal == Goal::Moon)
+        hintText("The first frame the moon can be had, and on it as low as he still touches it. Uses the moon picked under Numbers, else the nearest one. The frames above have to reach that far.");
     static f32 angleFrom = 0, angleTo = 360, angleStep = 15;
     if (kind == 0) {
         ImGui::DragFloatRange2("Angles", &angleFrom, &angleTo, 1, -360, 360, "from %.1f", "to %.1f");
@@ -1019,7 +1070,10 @@ static void pageFind() {
         const f32 shown = finder.goal == Goal::Land || finder.goal == Goal::Arrive || finder.goal == Goal::Near || finder.goal == Goal::Lowest ? -finder.best : finder.best;
         if (finder.best < -1e8f)
             ImGui::TextColored(ImColor(cCoral), "None got there yet   (%d tries)", finder.tries);
-        else
+        else if (finder.goal == Goal::Moon) {
+            const s32 late = (s32)ceilf((400 - finder.best) / 1000) - 1;
+            ImGui::TextColored(ImColor(cAmber), finder.kind == Kind::Angle ? "Best %.3f degrees: feet %.2f below it, %d late   (%d tries)" : finder.kind == Kind::Shift ? "Best %+.0f frames: feet %.2f below it, %d late   (%d tries)" : "Best held %.0f frames: feet %.2f below it, %d late   (%d tries)", finder.bestAngle, finder.best + 1000 * late, late, finder.tries);
+        } else
             ImGui::TextColored(ImColor(cAmber), finder.kind == Kind::Angle ? "Best %.3f degrees: %.3f   (%d tries)" : finder.kind == Kind::Shift ? "Best %+.0f frames: %.3f   (%d tries)" : "Best held %.0f frames: %.3f   (%d tries)", finder.bestAngle, shown, finder.tries);
         const ImVec2 p = ImGui::GetCursorScreenPos(), s{560, 110};
         ImDrawList* d = ImGui::GetWindowDrawList();
@@ -1163,6 +1217,18 @@ static void pageNumbers() {
         ImGui::InputFloat("Angle of the line (0 = +x, 90 = -z)", &axis.way, 0, 0, "%.4f");
         ImGui::PopItemWidth();
     }
+    heading("Moon to take");
+    static s32 nth = 0;
+    if (ImGui::Button("Nearest moon", {190, 30}))
+        moonPick(nth = 0);
+    if (moonIndex >= 0) {
+        ImGui::SameLine();
+        if (ImGui::Button("Next one", {190, 30}))
+            moonPick(++nth);
+        ImGui::SameLine();
+        if (ImGui::Button("Remove##moon", {90, 30}))
+            moonIndex = -1;
+    }
     heading("Objects to follow (up to 6)");
     static char find[40] = "";
     static bool there = false;
@@ -1192,7 +1258,7 @@ static void pageNumbers() {
         sFromActor = pick - 1;
     }
     ImGui::TextColored(ImColor(cDim), "%d objects, nearest first. Click one to follow it", actorNum());
-    ImGui::BeginChild("actors", {0, 0}, ImGuiChildFlags_None);
+    ImGui::BeginChild("actors", {0, fmaxf(ImGui::GetContentRegionAvail().y, 200)}, ImGuiChildFlags_None);
     for (s32 i = 0; i < num; i++) {
         ActorInfo a;
         if (!actorLook(found[i], &a))

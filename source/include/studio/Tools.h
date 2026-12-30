@@ -34,7 +34,7 @@ bool aheadRow(Row* out); // from onMovement: the row to play instead
 void aheadAfter();       // from afterUpdate
 
 // ---- finding the best stick angle by trying it for real
-enum class Goal : u8 { Along, Speed, Height, Near, Lowest, Land, Arrive };
+enum class Goal : u8 { Along, Speed, Height, Near, Lowest, Land, Arrive, Moon };
 enum class Kind : u8 { Angle, Shift, Hold };  // Shift = everything from rowFrom on earlier or later, Hold = how long the button pressed on rowFrom is held
 struct Finder {
     Kind kind = Kind::Angle;
@@ -134,6 +134,34 @@ bool actorLook(s32 index, ActorInfo* o);
 s32 actorFind(const char* text, bool thereOnly, s32* out, s32 most);
 void watchToggle(s32 index);
 bool watchLook(s32 i, ActorInfo* o);
+
+// ---- moon grab (Moon.cpp)
+struct MoonTouch {
+    sead::Vector3f moon, pos;       // its middle, his feet
+    f32 radius = 0, gap = 0;        // gap: room until they touch, under 0 = they touch
+    s32 wait = 0;                   // frames it still can not be taken: it begins with 60 (35 when it comes out later) and only counts down while the game runs it (near or on camera)
+    bool awake = false;             // its ball is switched on: off while the game does not show it
+    s32 num = 0, part = 0;          // his balls, and the one that is nearest
+    sead::Vector3f ball[3];         // from his feet
+    f32 ballRadius[3] = {};
+};
+extern s32 moonIndex;               // place in the stage's list, -1 = none picked
+extern f32 aheadGap[cMaxAhead + 1];
+extern bool aheadAwake[cMaxAhead + 1];
+extern s32 aheadWait[cMaxAhead + 1];
+extern s32 aheadTakes;               // place in the look ahead after which he has a moon (any, not only the picked one), -1 = none
+bool moonLook(MoonTouch* o);
+void moonPick(s32 nth);             // the n-th nearest
+void moonStart();
+bool moonTakes();                   // the next frame takes one
+bool moonHeights(const MoonTouch& t, f32 dx, f32 dz, f32* low, f32* high);
+f32 moonSide(const MoonTouch& t, f32 dx, f32 dz, f32 y);
+void moonAhead(s32 i);
+s32 moonGrab();
+extern f32 aheadLow[cMaxAhead + 1], aheadHigh[cMaxAhead + 1], aheadMoonY[cMaxAhead + 1];  // his feet: from where to where he touches it, held as he is there (1e9 = not over or under it)
+s32 moonFirst();                    // place in the last look ahead of the first frame the moon can be had, -1 = not in it
+f32 moonJudge();                    // how low he has it: units his feet are below its middle, 1000 less for each frame after the first possible one
+void moonBalls(char* out, s32 size);
 
 // ---- a line to stay on (relative axes): from a point one way over the ground
 struct Axis {

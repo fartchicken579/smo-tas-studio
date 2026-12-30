@@ -211,7 +211,10 @@ void onMovement(al::Scene* scene) {
         static s32 waited = 0, calm = 0;
         Readout now;
         readOut(&now);
-        calm = now.state[0] && strcmp(now.state, "Bind") ? calm + 1 : 0;
+        // While he dies the game never takes a new stage (seen: it stood in StageSceneStateMiss for ever): he has to be back first
+        StageScene* here = tryGetStageScene();
+        const bool dying = here && here->mStateMiss && !((al::NerveStateBase*)here->mStateMiss)->isDead();
+        calm = !dying && now.state[0] && strcmp(now.state, "Bind") ? calm + 1 : 0;
         if (calm < (moonDemo() ? 320 : 5) && ++waited < 3000) {
             applyBoth(-1, Row());
             sConsumed = true;
@@ -631,6 +634,7 @@ static void clearTimeline() {
     snapClear();
     markCount = 0;
     axis.on = false;
+    moonIndex = -1;
     g = Core();
     memset(other, 0, sizeof(other));
 }
@@ -1402,6 +1406,23 @@ static void commandFile() {
         landing = Landing();
         sscanf(w + 5, "%d:%d:%d:%f:%d:%d", &landing.what, &landing.count, &landing.thrown, &landing.beside, &landing.look, &landing.times);
         landingStart();
+    } else if (!strncmp(w, "moon:", 5)) {  // moon:n = the n-th nearest one, moon:? = report
+        if (w[5] != '?') {
+            moonPick(atoi(w + 5));
+        }
+        MoonTouch t;
+        const bool ok = moonLook(&t);
+        s32 n = snprintf(report, sizeof(report), "moon %d ok %d at %.3f %.3f %.3f r %.2f gap %.4f part %d wait %d awake %d", moonIndex, ok, t.moon.x, t.moon.y, t.moon.z, t.radius, t.gap, t.part, t.wait, t.awake);
+        for (s32 i = 0; i < t.num; i++)
+            n += snprintf(report + n, sizeof(report) - n, " ball %.3f %.3f %.3f %.1f", t.ball[i].x, t.ball[i].y, t.ball[i].z, t.ballRadius[i]);
+        moonBalls(report + n, sizeof(report) - n);
+        n += strlen(report + n);
+        if (ahead.ok && moonFirst() >= 0)
+            n += snprintf(report + n, sizeof(report) - n, " first %d low %.3f high %.3f", ahead.from + moonFirst(), aheadLow[moonFirst()], aheadHigh[moonFirst()]);
+        n += snprintf(report + n, sizeof(report) - n, " grab %d of %d:", ahead.ok ? moonGrab() : -2, ahead.num);
+        for (s32 i = 0; ahead.ok && i <= ahead.num && n < 1100; i++)
+            if (aheadGap[i] < 60 || i == moonFirst())
+                n += snprintf(report + n, sizeof(report) - n, " %d=%.2f%s/%d", ahead.from + i, aheadGap[i], ahead.at[i].cut ? "c" : aheadAwake[i] ? "" : "z", aheadWait[i]);
     } else if (!strncmp(w, "axis:", 5)) {  // axis:how, axis:off, axis:? = report
         if (w[5] == 'o')
             axis.on = false;

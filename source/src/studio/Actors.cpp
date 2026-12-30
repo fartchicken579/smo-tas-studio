@@ -34,6 +34,11 @@ s32 actorNum() {
     return a ? a->getActorCount() : 0;
 }
 
+const al::LiveActor* actorAt(s32 index) {
+    al::LiveActorGroup* all = group();
+    return all && index >= 0 && index < all->getActorCount() ? all->getActor(index) : nullptr;
+}
+
 static void className(const al::LiveActor* a, char* out, s32 size) {
     int status = 1;
     char* s = abi::__cxa_demangle(typeid(*a).name(), nullptr, nullptr, &status);

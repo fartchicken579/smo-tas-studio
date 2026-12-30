@@ -347,6 +347,31 @@ void drawOverlays() {
             line(at + sead::Vector3f{0, 5, 0}, foot, IM_COL32(255, 106, 92, 230), 2);
         ring(start, 20, IM_COL32(255, 178, 62, 230), 2);
     }
+    if (MoonTouch t; moonLook(&t)) {  // the moon's ball, his balls, and the area his feet have to be in (seen from his side)
+        const ImU32 c = t.gap > 0 ? IM_COL32(255, 178, 62, 230) : t.wait > 0 || !t.awake ? IM_COL32(255, 106, 92, 230) : IM_COL32(74, 201, 186, 255);
+        ring(t.moon, t.radius, c, 2);
+        for (s32 i = 0; i < t.num; i++)
+            ring(at + t.ball[i], t.ballRadius[i], c, 2);
+        const f32 dx = at.x - t.moon.x, dz = at.z - t.moon.z, side = hypotf(dx, dz);
+        const sead::Vector3f d = side > 1 ? sead::Vector3f(dx / side, 0, dz / side) : sead::Vector3f(1, 0, 0);
+        for (s32 turn = 0; turn < 2; turn++) {  // cut along his way to it, and across
+            const f32 ux = turn ? -d.z : d.x, uz = turn ? d.x : d.z;
+            sead::Vector3f was[2];
+            bool had = false;
+            for (f32 k = -160; k <= 160; k += 5) {
+                f32 y[2];
+                const bool in = moonHeights(t, ux * k, uz * k, &y[0], &y[1]);
+                for (s32 i = 0; in && i < 2; i++) {
+                    const sead::Vector3f p1 = {t.moon.x + ux * k, y[i], t.moon.z + uz * k};
+                    if (had)
+                        line(was[i], p1, turn ? (c & 0x00FFFFFF) | 0x80000000 : c, turn ? 1.5f : 2.5f);
+                    was[i] = p1;
+                }
+                had = in;
+            }
+        }
+        ring(at, 6, c, 3);
+    }
     for (s32 i = 0; i < watchedNum; i++)
         if (ActorInfo a; watchLook(i, &a)) {
             const ImU32 c = a.there ? IM_COL32(255, 178, 62, 230) : IM_COL32(139, 143, 158, 200);

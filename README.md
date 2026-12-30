@@ -201,11 +201,23 @@ If the script has a mistake, the helper says so and the game keeps the last good
 - **Two players**: Tab, Section, *Two players*. Then set Mario's and Cappy's inputs one after the other. Two player scripts open and save like all others.
 - **Numbers**: choose what the panel shows, such as what Mario really moved, his velocity along the slope, or the angle between his velocity and facing. You can also follow up to 6 objects, for example a moon that has not appeared yet, and see how far away they are and which stick angle points at them.
 - **Line to stay on** (`L`): draws a line from Mario in the direction he faces, or along his velocity, or at an angle you type. The panel shows how far he is off it, left or right, and how fast he moves along it and away from it. Good for vectoring while staying on one path.
+- **Moon to take**: shows when a moon can be collected and how low Mario may be while still touching it. See [Take a moon as low as possible](#take-a-moon-as-low-as-possible).
 - **Look ahead** (`T`): runs the real game ahead, draws the path and goes back. It is not an estimate.
-- **Best try**: tries many stick angles, timings or button lengths in the real game and keeps the best one. You choose what counts: farthest, fastest, highest, lowest, closest to a point, lands first, or gets there first.
+- **Best try**: tries many stick angles, timings or button lengths in the real game and keeps the best one. You choose what counts: farthest, fastest, highest, lowest, closest to a point, lands first, gets there first, or takes the moon as low as possible.
 - **Quickturn roll**: works out speed and direction after a quickturn roll.
 - **Versions**: keep a version, change something, and see how many frames you are ahead or behind, with a ghost ring to race against.
 - **View**: collision triangles, distance to the nearest wall, Mario's body and foot triangle, speed and facing arrows, slow motion.
+
+### Take a moon as low as possible
+
+Some moons, like the ones in rumble rooms, can only be collected some time after they appear. The lower Mario is on the first frame that counts, the shorter he falls afterwards.
+
+1. Press **Tab**, open **Numbers** and click **Nearest moon**. *Next one* picks another.
+2. The panel shows in how many frames it can be taken and which heights of his feet touch it. The game picture shows the moon's hitbox and the parts of Mario that can take it.
+3. Set your jump, spin or ground pound, then press **`T`**. *Opens on* tells you the first frame that counts, and how much lower he could still be ("3.81 to spare"), or that he is too low or too high.
+4. To find the timing by itself, open **Best try**. Choose *When it happens* and *Takes the moon as low as possible*, and set *Judged after so many frames* so that it reaches past the opening frame.
+
+Mario still moves on the frame that gives him the moon, so he ends up a little lower than where he touched it.
 
 ## If something goes wrong
 
