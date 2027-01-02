@@ -1,0 +1,16 @@
+TAS Studio for Super Mario Odyssey 1.0.0 (Eden emulator)
+
+You need: Eden, set up so that Odyssey 1.0.0 already runs, and 16 GB of RAM.
+
+INSTALL
+1. Unzip this folder.
+2. Close Eden.
+3. Double click Install.bat and choose your eden.exe. Press Enter for the suggested version.
+4. Start the game, load your save, press Tab.
+
+UPDATE
+Close Eden and double click Update.bat.
+
+Linux and macOS: bash install.sh, later bash update.sh
+
+Everything else, with pictures: https://github.com/fartchicken579/smo-tas-studio

@@ -1,6 +1,7 @@
 #include "studio/Tools.h"
 
 #include "al/Library/Camera/CameraUtil.h"
+#include "al/Library/LiveActor/ActorPoseUtil.h"
 
 #include "nn/fs/fs_directories.h"
 
@@ -13,6 +14,9 @@
 #include "helpers/InputHelper.h"
 #include "imgui.h"
 #include "smo-tas/STAS.h"
+
+#include "helpers/MathHelper.h"
+#include "game/Player/PlayerAnimator.h"
 
 namespace studio {
 
@@ -342,10 +346,10 @@ void axisSet(s32 how) {
 }
 
 // the numbers in the panel, each can be switched on and off in Numbers
-enum Num { cDoing, cAnim, cSpeed, cSeen, cSlope, cPosX, cPosY, cPosZ, cWay, cFacing, cBetween, cCapPos, cCapFar, cNums };
-static const char* const cNumNames[cNums] = {"Doing", "Animation", "Speed flat / up", "Moved", "Along slope", "X", "Y", "Z", "Velocity angle", "Facing", "Between them", "Cappy", "Cappy away"};
-static const char* const cNumInfo[cNums] = {"State of Mario", "Name of the animation", "The velocity the game stores", "What he really moved in the last frame, flat and up", "The velocity along the ground he is on, and away from it", "", "", "", "Way of his velocity, 0 = +x, 90 = -z (as the stick with absStick)", "The way he looks", "Angle between velocity and facing", "Where Cappy is", "How far Cappy is from Mario"};
-static bool sNums[cNums] = {true, false, true, false, false, true, true, true, false, true, false, true, false};
+enum Num { cDoing, cAnim, cSpeed, cSeen, cSlope, cPosX, cPosY, cPosZ, cWay, cFacing, cBetween, cCapPos, cCapFar, cVel, cMore, cAll, cLkAngle, cEuler, cQuat, cStep, cAnimAt, cSubAnim, cCamPos, cNums };
+static const char* const cNumNames[cNums] = {"Doing", "Animation", "Speed flat / up", "Moved", "Along slope", "X", "Y", "Z", "Velocity angle", "Facing", "Between them", "Cappy", "Cappy away", "Velocity", "Vel delta", "Speed H V S", "H speed angle", "Euler", "Quat", "NRV step", "Anim frame", "Sub anim", "Camera pos"};
+static const char* const cNumInfo[cNums] = {"State of Mario", "Name of the animation", "The velocity the game stores", "What he really moved in the last frame, flat and up", "The velocity along the ground he is on, and away from it", "", "", "", "Way of his velocity, 0 = +x, 90 = -z (as the stick with absStick)", "The way he looks", "Angle between velocity and facing", "Where Cappy is", "How far Cappy is from Mario", "x, y, z as the game stores it", "Velocity against the frame before", "Flat, up, and all together (as in LunaKit)", "Way of his velocity, 0 = towards +z (as in LunaKit)", "Turn of Mario in degrees (as in LunaKit)", "Turn of Mario as the game stores it", "Frames in this state", "Frame of the animation, and how long it is", "The animation on top, its frame and length", "Where the game's camera is"};
+static bool sNums[cNums] = {true, false, true, false, false, true, true, true, false, true, false, true, false, false, false, false, false, false, false, false, false, false, false};
 static s32 sFromActor = -1;  // the watched ones are measured from Mario, or from one of them
 
 static f32 infoHeight() {
@@ -353,6 +357,41 @@ static f32 infoHeight() {
     for (bool on : sNums)
         n += on;
     return 67 + 21.f * (n + (refTo >= 0) + watchedNum * 3 + (axis.on ? 3 : 0) + (moonIndex >= 0 ? 6 : 0));
+}
+static void lunaNumber(s32 i, const Readout& r, char* s, s32 size) {  // the ones of LunaKit's info window, worked out the same way
+    PlayerActorHakoniwa* p = tryGetPlayerActorHakoniwa();
+    const sead::Quatf& q = al::getQuat(p);
+    PlayerAnimator* a = p->mAnimator;
+    auto three = [&](const sead::Vector3f& v) { snprintf(s, size, "%.2f  %.2f  %.2f", v.x, v.y, v.z); };
+    switch (i) {
+    case cVel: three(r.vel); break;
+    case cMore:
+        if (r.moreOk)
+            three(r.more);
+        break;
+    case cAll: snprintf(s, size, "%.2f  %.2f  %.2f", hypotf(r.vel.x, r.vel.z), r.vel.y, sqrtf(r.vel.x * r.vel.x + r.vel.y * r.vel.y + r.vel.z * r.vel.z)); break;
+    case cLkAngle: {
+        const f32 w = atan2f(r.vel.x, r.vel.z) * 57.29578f;
+        snprintf(s, size, "%.2f", w < 0 ? w + 360 : w);
+        break;
+    }
+    case cEuler: {
+        sead::Quatf copy = q;
+        three(MathHelper::QuatToEuler(&copy) * 57.29578f);
+        break;
+    }
+    case cQuat: snprintf(s, size, "%.2f  %.2f  %.2f  %.2f", q.x, q.y, q.z, q.w); break;
+    case cStep: snprintf(s, size, "%d", r.step); break;
+    case cAnimAt:
+        if (a)
+            snprintf(s, size, "%.0f / %.0f", a->getAnimFrame(), a->getAnimFrameMax());
+        break;
+    case cSubAnim:
+        if (a)
+            snprintf(s, size, "%.20s %.0f / %.0f", a->mCurSubAnim.cstr(), a->getSubAnimFrame(), a->getSubAnimFrameMax());
+        break;
+    case cCamPos: three(al::getLookAtCamera(tryGetStageScene(), 0).mPos); break;
+    }
 }
 static void drawInfo(ImVec2 p) {
     Readout r;
@@ -366,7 +405,7 @@ static void drawInfo(ImVec2 p) {
     char s[96];
     snprintf(s, sizeof(s), "%.2f", r.moved);
     text(p.x + 16, p.y + 10, 34, cAmber, s);
-    text(p.x + 16 + textSize(s, 34).x + 8, p.y + 26, 14, cDim, "per frame");
+    text(p.x + 16 + textSize(s, 34).x + 8, p.y + 26, 14, cDim, "observed");
     textRight(p.x + size.x - 16, p.y + 24, 15, r.ground ? cTeal : cText, r.ground ? "ground" : "air");
     f32 y = p.y + 56;
     auto line = [&](const char* name, const char* value) {
@@ -413,6 +452,8 @@ static void drawInfo(ImVec2 p) {
                 snprintf(s, sizeof(s), "%.1f / %.1f", hypotf(r.cap.x - r.pos.x, r.cap.z - r.pos.z), r.cap.y - r.pos.y);
             break;
         }
+        if (i > cCapFar)
+            lunaNumber(i, r, s, sizeof(s));
         line(cNumNames[i], s);
     }
     if (f32 ahead, away; refTo >= 0) {
@@ -699,6 +740,16 @@ static void hintText(const char* s) {
 static void pageSection() {
     if (bigButton("New section from here", "Starts a TAS where Mario stands now"))
         newSection(), sMenu = false;
+    if (bigButton("New section without loading", "For races: starts in the game exactly as it is now"))
+        newSection(true), sMenu = false;
+    if (g.waiting) {
+        heading(g.name);
+        hintText("It starts without loading the kingdom. Bring the game to the point where the inputs begin, for a race restart: pause menu open, on Retry. Then press /");
+        if (bigButton("Start it now", "The same as /"))
+            startHere(), sMenu = false;
+    }
+    if (bool here = g.here; (isOn() || g.waiting) && ImGui::Checkbox("Start without loading the kingdom (race restarts)", &here))
+        setHere(here), sMenu = false;
     if (!isOn())
         return;
     if (bigButton("Replay to this frame", "Loads the section again and plays your inputs up to here"))
@@ -740,6 +791,7 @@ static void lookSaved() {
 }
 
 static void pageOpen() {
+    static char sure[64] = "";  // the one he wants to delete
     heading("Your sections");
     bool any = false;
     for (s64 i = 0; i < sSavedNum; i++) {
@@ -747,14 +799,38 @@ static void pageOpen() {
         if (!strstr(n, ".tas") || strstr(n, "~v"))
             continue;  // kept versions are on their own page
         any = true;
-        if (ImGui::Selectable(n, false, 0, {0, 24})) {
+        ImGui::PushID((int)(1000 + i));
+        const f32 wide = ImGui::GetContentRegionAvail().x;
+        const bool asked = !strcmp(sure, n);
+        if (ImGui::Selectable(n, false, 0, {wide - (asked ? 250.f : 90.f), 24})) {
             openProject(n);
             sMenu = false;
+        }
+        bool gone = false;
+        if (asked) {
+            ImGui::SameLine(wide - 235);
+            if (ImGui::Button("Delete for good", {150, 24}))
+                gone = true;
+            ImGui::SameLine(wide - 75);
+            if (ImGui::Button("Keep", {75, 24}))
+                sure[0] = 0;
+        } else {
+            ImGui::SameLine(wide - 75);
+            if (ImGui::Button("Delete", {75, 24}))
+                snprintf(sure, sizeof(sure), "%s", n);
+        }
+        ImGui::PopID();
+        if (gone) {
+            deleteSection(n);
+            sure[0] = 0;
+            lookSaved();
+            break;
         }
     }
     if (!any)
         hintText("Nothing saved yet. A section saves itself as soon as you stop for two seconds.");
     heading("Scripts of others (.stas)");
+    ImGui::Checkbox("Open without loading the kingdom (scripts that begin with a race restart)", &openHere);
     STAS* tas = STAS::instance();
     if (!tas->getEntryCount())
         hintText("Put them into sdmc/smo/tas/scripts");
@@ -1195,6 +1271,18 @@ static void pageView() {
         snapClear();
 }
 
+void numbersAs(bool luna) {
+    auto set = [](std::initializer_list<Num> on) {
+        for (bool& b : sNums)
+            b = false;
+        for (Num n : on)
+            sNums[n] = true;
+    };
+    if (luna)
+        set({cDoing, cStep, cAnim, cAnimAt, cSubAnim, cPosX, cPosY, cPosZ, cVel, cMore, cAll, cLkAngle, cQuat, cEuler, cCamPos});
+    else
+        set({cDoing, cSpeed, cPosX, cPosY, cPosZ, cFacing, cCapPos});
+}
 static void pageNumbers() {
     heading("Shown in the panel");
     for (s32 i = 0; i < cNums; i++) {
@@ -1203,6 +1291,12 @@ static void pageNumbers() {
         if (i % 3 != 2 && i + 1 < cNums)
             ImGui::SameLine(190.f * (i % 3 + 1));
     }
+    if (ImGui::Button("As in LunaKit", {190, 30}))
+        numbersAs(true);
+    ImGui::SameLine();
+    if (ImGui::Button("The usual ones", {190, 30}))
+        numbersAs(false);
+    hintText("The big number is what he really moved over the ground in the last frame (observed speed).");
     heading("Line to stay on");
     if (ImGui::Button("His facing (L)", {190, 30}))
         axisSet(0);
@@ -1384,6 +1478,13 @@ void draw() {
             drawPad({10, bottom - 262});
         if (sShowInfo && !sMenu)
             drawInfo({screen.x - 310, fmaxf(bottom - infoHeight(), 44)});
+    } else if (g.waiting) {
+        char s[160];
+        snprintf(s, sizeof(s), "%s: bring the game to where it begins, then press /", g.name);
+        dl()->AddRectFilled({10, 10}, {34 + textSize(s, 15).x, g.noteTime > 0 ? 62.f : 40.f}, cInk, 8);
+        text(22, 17, 15, cAmber, s);
+        if (g.noteTime > 0)
+            text(22, 39, 14, cText, g.note);
     } else if (hint()) {
         dl()->AddRectFilled({10, 10}, {250, 40}, cInk, 8);
         text(22, 17, 15, cText, "Tab opens the TAS menu");

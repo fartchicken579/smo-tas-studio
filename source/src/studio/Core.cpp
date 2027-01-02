@@ -207,6 +207,15 @@ void onMovement(al::Scene* scene) {
         GameDataHolder* holder = tryGetGameDataHolder();
         if (!holder)
             return;
+        if (g.here) {  // nothing is loaded: row 0 goes into the game as it stands
+            dataStart(true);
+            g.fresh = false;
+            g.began = true;
+            g.cur = 0;
+        }
+    }
+    if (!g.began) {
+        GameDataHolder* holder = tryGetGameDataHolder();
         // Out of a door, a moon or a camera pan the new stage would start with a stuck camera: let it end first
         static s32 waited = 0, calm = 0;
         Readout now;
@@ -238,7 +247,12 @@ void onMovement(al::Scene* scene) {
         sConsumed = true;
         return;
     }
-    if (g.cur == 1 && !(sNewScene && scene == tryGetStageScene() && al::isLessEqualStep(scene, 1))) {  // a cutscene or a door holds the stage load back: the rows wait for the new stage
+    static s32 held = 0;
+    if (g.cur != 1)
+        held = 0;
+    if (!g.here && g.cur == 1 && !(sNewScene && scene == tryGetStageScene() && al::isLessEqualStep(scene, 1))) {  // a cutscene or a door holds the stage load back: the rows wait for the new stage
+        if (++held % 300 == 299)
+            say("Stuck on the game's menu? Tab, Section, tick Start without loading");
         applyBoth(-1, Row());
         sConsumed = true;
         return;
@@ -464,8 +478,12 @@ void stepBack() {
         setMode(Mode::Paused);
         return;
     }
-    if (g.cur > 0 && g.cur >= g.target && g.jump < 0)
-        g.back++;
+    if (g.cur > 0 && g.cur >= g.target && g.jump < 0) {
+        if (backTo() >= g.cur && !sCut[g.cur - 1])  // asked first: no picture is taken away for nothing
+            say("This is as far back as it goes, / replays from the start");
+        else
+            g.back++;
+    }
 }
 
 // At the start of an update. The memory of the frame BEFORE the wanted one is put back and the game plays that one row for real: so everything that is drawn is new (drawing with
@@ -585,6 +603,32 @@ void goTo(s32 frame) {
         g.mode = Mode::Replay, g.target = frame;
 }
 
+void startHere() {
+    if (!g.waiting)
+        return;
+    if (!tryGetStageScene() || !tryGetPlayerActorHakoniwa()) {
+        say("Get into the game first");
+        return;
+    }
+    if (rs::isSeparatePlay(tryGetStageScene()) != g.two) {
+        say(g.two ? "Turn two player mode on in the game first" : "Turn two player mode off in the game first");
+        return;
+    }
+    g.waiting = false;
+    g.mode = Mode::Replay;
+}
+
+void setHere(bool on) {
+    if (g.here == on || !(isOn() || g.waiting) || aheadBusy())
+        return;
+    const s32 frame = g.waiting ? g.target : g.cur;
+    g.here = on;
+    g.waiting = false;
+    g.mode = Mode::Paused;
+    saveTsv();
+    replayTo(frame);
+}
+
 void replayTo(s32 frame) {
     if (!isOn() || aheadBusy())
         return;
@@ -599,6 +643,12 @@ void replayTo(s32 frame) {
     g.stale = false;
     sStaleFrom = cNever;
     g.mode = Mode::Replay;
+    if (g.here) {  // the start can not be loaded: he brings the game there himself
+        if (g.dirty)
+            saveTsv();
+        g.waiting = true;
+        g.mode = Mode::Off;
+    }
     STAS::instance()->mIsUseAbsJoystick = false;
 }
 
@@ -620,6 +670,7 @@ void close() {
     if (g.dirty)
         saveTsv();
     snapClear();
+    g.waiting = false;
     g.mode = Mode::Off;
     g.began = false;
     STAS::instance()->mIsUseAbsJoystick = false;
@@ -639,7 +690,7 @@ static void clearTimeline() {
     memset(other, 0, sizeof(other));
 }
 
-void newSection() {
+void newSection(bool here) {
     HakoniwaSequence* seq = tryGetHakoniwaSequence();
     PlayerActorHakoniwa* p = tryGetPlayerActorHakoniwa();
     if (!seq || !p || !tryGetStageScene()) {
@@ -663,13 +714,16 @@ void newSection() {
             break;
     }
     g.two = rs::isSeparatePlay(tryGetStageScene());  // as the game is now
-    addExtra(1, CommandType::TPMARIO, &tp, sizeof(tp));
+    g.here = here;
+    if (!here)
+        addExtra(1, CommandType::TPMARIO, &tp, sizeof(tp));
     for (s32 i = 0; i < cSettle; i++)
         rows[i] = Row();
     g.count = cSettle;
     g.dirty = true;
     g.mode = Mode::Paused;
     replayTo(cSettle);
+    startHere();  // only without a load: it stands at the start now
     say("New section %s", g.name);
 }
 
@@ -800,6 +854,7 @@ static void takeExtras() {
     g.extraCount = sNew.extraCount, g.extraUsed = sNew.extraUsed;
 }
 
+bool openHere = false;
 bool openScript(const char* file) {
     if (!tryGetStageScene() || !tryGetPlayerActorHakoniwa()) {
         say("Get into the game first");
@@ -842,6 +897,7 @@ bool openScript(const char* file) {
     }
     if (!g.stage[0])
         snprintf(g.stage, sizeof(g.stage), "%s", getStageNameFromHakoniwa(tryGetHakoniwaSequence()).cstr());
+    g.here = openHere;
     g.mode = Mode::Paused;
     replayTo(0);
     say(g.two ? "Opened %s, two players" : "Opened %s", g.name);
@@ -958,6 +1014,7 @@ void saveProject() {
     h.count = g.count, h.extraCount = g.extraCount, h.markCount = markCount, h.scenario = g.scenario, h.zero = g.zero, h.cur = g.cur, h.extraUsed = g.extraUsed;
     memcpy(h.stage, g.stage, sizeof(h.stage));
     memcpy(h.entr, g.entr, sizeof(h.entr));
+    h.entr[31] = g.here;  // (older versions read a 0 there)
     static s32 frames[cMaxMarks];
     for (s32 i = 0; i < markCount; i++)
         frames[i] = marks[i].frame;
@@ -1056,6 +1113,7 @@ bool openProject(const char* file) {
     g.count = h.count, g.extraCount = h.extraCount, g.scenario = h.scenario, g.zero = h.zero, g.extraUsed = h.extraUsed;
     memcpy(g.stage, h.stage, sizeof(g.stage));
     memcpy(g.entr, h.entr, sizeof(g.entr));
+    g.here = h.entr[31] == 1;
     g.stage[63] = g.entr[31] = 0;
     for (s32 i = 0; i < h.markCount; i++)
         marks[markCount++] = Mark{.frame = frames[i], .slot = i};
@@ -1066,6 +1124,32 @@ bool openProject(const char* file) {
     replayTo(h.cur);
     say("Opened %s", g.name);
     return true;
+}
+
+void deleteSection(const char* file) {
+    char base[96], path[160];
+    snprintf(base, sizeof(base), "%.60s", file);
+    if (char* dot = strstr(base, ".tas"))
+        *dot = 0;
+    if (!base[0])
+        return;
+    if (!strcmp(base, g.name) && (isOn() || g.waiting)) {  // the open one: it must not save itself again
+        g.dirty = false;
+        close();
+    }
+    auto drop = [&](const char* end) {
+        snprintf(path, sizeof(path), "sd:/smo/tas/studio/%s%s", base, end);
+        return FsHelper::isFileExist(path) && nn::fs::DeleteFile(path).IsSuccess();
+    };
+    const bool ok = drop(".tas");
+    drop(".tsv");
+    for (s32 i = 1; i < 100; i++)
+        for (const char* kind : {"tas", "way"}) {
+            char end[16];
+            snprintf(end, sizeof(end), "~v%d.%s", i, kind);
+            drop(end);
+        }
+    say(ok ? "Deleted %s" : "Could not delete %s", base);
 }
 
 static const char* const cButtonNames[16] = {"a", "b", "x", "y", "ls", "rs", "l", "r", "zl", "zr", "+", "-", "dp-l", "dp-u", "dp-r", "dp-d"};
@@ -1093,7 +1177,8 @@ void saveTsv() {
             flush();
         used += snprintf(buf + used, sizeof(buf) - used, fmt, a...);
     };
-    put("$stage=%s\n$scen=%d\n$entr=%s\n", (const char*)g.stage, g.scenario, (const char*)g.entr);
+    if (!g.here)  // without a stage the script starts in the game as it is, in LunaKit too
+        put("$stage=%s\n$scen=%d\n$entr=%s\n", (const char*)g.stage, g.scenario, (const char*)g.entr);
     if (g.two)
         put("$is2P=true\n");
     const Row *one = g.who ? other : rows, *two = g.who ? rows : other;
@@ -1151,6 +1236,8 @@ void readOut(Readout* o) {
     static sead::Vector3f last;
     static s32 lastFrame = -1;
     static f32 moved = 0;
+    static sead::Vector3f lastVel, more;
+    static bool moreOk = false;
     PlayerActorHakoniwa* p = tryGetStageScene() ? tryGetPlayerActorHakoniwa() : nullptr;
     if (!p)
         return;
@@ -1161,10 +1248,17 @@ void readOut(Readout* o) {
     o->yaw = atan2f(2 * (q.x * q.z + q.w * q.y), 1 - 2 * (q.x * q.x + q.y * q.y)) * 57.29578f;
     if (lastFrame != g.cur) {
         moved = sqrtf((o->pos.x - last.x) * (o->pos.x - last.x) + (o->pos.z - last.z) * (o->pos.z - last.z));
+        more = o->vel - lastVel;
+        moreOk = lastFrame == g.cur - 1;
         last = o->pos;
+        lastVel = o->vel;
         lastFrame = g.cur;
     }
     o->moved = moved;
+    if (g.cur > 0 && trackTo >= g.cur && !track[g.cur - 1].cut)  // right after going back too
+        o->moved = hypotf(track[g.cur].pos.x - track[g.cur - 1].pos.x, track[g.cur].pos.z - track[g.cur - 1].pos.z);
+    o->more = more;
+    o->moreOk = moreOk;
     o->ground = rs::isPlayerOnGround(p);
     if (o->ground && p->getPlayerCollision())
         o->normal = rs::getCollidedGroundNormal(p->getPlayerCollision());
@@ -1179,6 +1273,7 @@ void readOut(Readout* o) {
     al::NerveStateCtrl::State* st = p->getNerveKeeper()->mStateCtrl->findStateInfo(p->getNerveKeeper()->getCurrentNerve());
     if (!st || !st->state || !st->state->getNerveKeeper())
         return;
+    o->step = p->getNerveKeeper()->getCurrentStep();
     int status;
     if (char* s = abi::__cxa_demangle(typeid(*st->state).name(), nullptr, nullptr, &status)) {
         snprintf(o->state, sizeof(o->state), "%s", strncmp(s, "PlayerState", 11) ? s : s + 11);
@@ -1335,7 +1430,15 @@ static void commandFile() {
     for (s32 i = 0; *sAt && *sAt != ' ' && *sAt != '\n' && *sAt != '\r'; sAt++)
         if (i < 199)
             w[i++] = *sAt;
-    if (!strncmp(w, "open:", 5))
+    if (!strncmp(w, "here:", 5)) {  // here:1 = the next script without a load, here:2 / here:3 = the open one off / on
+        const s32 k = atoi(w + 5);
+        k < 2 ? (void)(openHere = k) : setHere(k == 3);
+        snprintf(report, sizeof(report), "here %d waiting %d", g.here, g.waiting);
+    } else if (!strncmp(w, "nums:", 5))
+        numbersAs(w[5] == '1');
+    else if (!strncmp(w, "delete:", 7))
+        deleteSection(w + 7);
+    else if (!strncmp(w, "open:", 5))
         openScript(w + 5);
     else if (!strncmp(w, "to:", 3))
         replayTo(atoi(w + 3));
@@ -1487,11 +1590,11 @@ static void commandFile() {
         }
     } else
         switch (w[0]) {
-        case 'n': newSection(); break;
+        case 'n': newSection(w[1] == 'h'); break;
         case '.': step(1); break;
         case ',': stepBack(); break;
         case 'k': placeMark(); break;
-        case '/': replayTo(g.cur); break;
+        case '/': g.waiting ? startHere() : replayTo(g.cur); break;
         case 'p': setMode(Mode::Play); break;
         case 's': saveTsv(); break;
         case 'q': close(); break;
@@ -1511,14 +1614,21 @@ static void commandFile() {
         }
 }
 
+static void updateOn();
 void updateKeys() {
     using K = nn::hid::KeyboardKey;
     if (g.noteTime > 0)
         g.noteTime--;
     hearKeys();
     commandFile();
-    if (!isOn())
-        return;
+    if (g.waiting && !typing() && !ImGui::GetIO().WantTextInput && keyTap(K::Slash))
+        startHere();
+    else if (isOn())
+        updateOn();
+}
+
+static void updateOn() {
+    using K = nn::hid::KeyboardKey;
     liveLook();
     landingTick();
     countTaps();

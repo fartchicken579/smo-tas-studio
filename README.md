@@ -112,6 +112,14 @@ If you leave that window open, the game also takes in every change you make to t
 
 **A `.stas` file:** put it into Eden's `sdmc/smo/tas/scripts` folder (in Eden: *File, Open Eden Folders*), then **Tab, Open**.
 
+**A script that begins with a race restart** (pause menu, Retry): a normal start loads the kingdom, and then there is no race. Do this instead:
+
+1. **Tab, Open**, tick *Open without loading the kingdom*, and pick the script.
+2. Bring the game to the point where the script begins: in the race, open the pause menu and go to *Retry*.
+3. Press **`/`**. The script starts right there.
+
+`/` and everything else that starts over waits for you in the same way, so put a savestate (**M**) behind the restart and use that. A TAS you already have: **Tab, Section**, *Start without loading the kingdom*.
+
 ## Your first TAS
 
 1. Walk Mario to where the TAS should start.
@@ -218,6 +226,12 @@ Some moons, like the ones in rumble rooms, can only be collected some time after
 4. To find the timing by itself, open **Best try**. Choose *When it happens* and *Takes the moon as low as possible*, and set *Judged after so many frames* so that it reaches past the opening frame.
 
 Mario still moves on the frame that gives him the moon, so he ends up a little lower than where he touched it.
+
+**LunaKit's numbers** (Tab, Numbers, *As in LunaKit*): velocity, vel delta, speed H V S, H speed angle, quat, euler, animation frames and camera, worked out as in LunaKit's info window. The big yellow number is the observed speed: what Mario really moved over the ground in the last frame.
+
+**Delete a TAS** (Tab, Open): *Delete* next to its name. It asks once, then the TAS and its kept versions are gone for good.
+
+**More of the same frames:** hold Shift and drag over the frame numbers in the timeline, `Ctrl C`, go to the place, `Ctrl Shift V`.
 
 ## If something goes wrong
 

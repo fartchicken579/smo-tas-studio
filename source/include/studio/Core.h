@@ -38,6 +38,8 @@ struct Core {
     u32 extraUsed = 0;
     bool two = false;        // two player mode: Cappy has his own controller
     char source_[96] = "";   // the script in sd:/smo/tas/scripts it was opened from (live changes)
+    bool here = false;       // no stage load: the rows start in the game as it is (pause menu on Retry, a running race)
+    bool waiting = false;    // here: the game runs by itself until he says that it stands where the rows begin
     s32 who = 0;             // whose inputs are in rows (the ones that are edited); the other's are in other
 };
 
@@ -57,14 +59,22 @@ struct Readout {
     bool ok = false;
     sead::Vector3f pos, vel, cap;
     f32 yaw = 0, moved = 0;
+    sead::Vector3f more;     // velocity against the frame before
+    bool moreOk = false;
     bool ground = false, capOut = false;
     sead::Vector3f normal;  // of the ground he is on
+    s32 step = 0;
     char state[40] = "", nerve[32] = "", anim[40] = "";
 };
 void readOut(Readout* out);
 
 void say(const char* fmt, ...);
-void newSection();                    // from where Mario stands
+void numbersAs(bool luna);            // what the panel shows: like LunaKit, or the usual ones
+void newSection(bool here = false);   // from where Mario stands; here = without loading the stage
+extern bool openHere;                 // scripts are opened without loading the stage
+void startHere();                     // the game stands where the rows begin
+void setHere(bool on);
+void deleteSection(const char* file); // <name>.tas with its .tsv and kept versions
 bool openScript(const char* file);    // .stas in sd:/smo/tas/scripts
 void saveTsv();
 void step(s32 n);
